@@ -87,18 +87,25 @@ export function CampaignListScreen() {
   const visible = items?.filter((item) => filter === "all" || inGroup(GROUPS[filter], item.status)) ?? [];
 
   return <AppShell>
-    <div className={ui.pageHead}>
-      <div><h1>캠페인</h1><p className={ui.lead}>광고 한 건을 기획부터 성과 확인까지 이어서 관리해요.</p></div>
+    <div className={styles.hero}>
+      <h1>캠페인</h1>
       <Link href="/campaigns/new" className={ui.primary}><Icon name="plus" size={18} />새 캠페인 만들기</Link>
     </div>
     {!items ? <ListState error={error} retry={retry} /> : <>
+      <div className={styles.overview}>
+      <section className={styles.total}><h2>전체 캠페인</h2><strong>{items.length}<small>건</small></strong><Link href="/performance">성과 기록 보기 ↗</Link></section>
       <section aria-label="상태 요약" className={styles.summary}>
-        {STATS.map((stat) => <button key={stat.key} type="button" className={styles.stat} data-alert={stat.key === "action" && count(GROUPS.action) > 0} data-active={filter === stat.key}
+        {STATS.map((stat) => <button key={stat.key} type="button" className={styles.stat} data-alert={stat.key === "action" && count(GROUPS.action) > 0} aria-pressed={filter === stat.key} data-active={filter === stat.key}
           aria-label={`${stat.label} ${count(GROUPS[stat.key])}개 보기`} onClick={() => setFilter(filter === stat.key ? "all" : stat.key)}>
           <span>{stat.key === "action" && <i />}{stat.label}</span><strong>{count(GROUPS[stat.key])}</strong><small>{stat.hint}</small>
         </button>)}
       </section>
-      <section aria-label="캠페인 목록" className={ui.stack}>
+      <section className={styles.chart}><h2>상태별 분포</h2><div>{FILTERS.slice(1).map(([key, label]) => {
+        const n = key === "all" ? items.length : count(GROUPS[key]);
+        return <div key={key}><b>{n}</b><i style={{height: `${items.length ? 80*n/items.length : 0}px`}}/><small>{label}</small></div>;
+      })}</div></section>
+      </div>
+      <section aria-label="캠페인 목록" className={styles.records}><h2>캠페인 목록</h2>
         <div className={ui.pills} role="group" aria-label="상태로 거르기">
           {FILTERS.map(([key, label]) => <button key={key} type="button" className={ui.pill} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} {key === "all" ? items.length : count(GROUPS[key])}</button>)}
         </div>

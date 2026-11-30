@@ -42,13 +42,13 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return <div className={ui.shell}>
     <a className={ui.skip} href="#main">본문으로 건너뛰기</a>
     <header className={ui.topbar}>
-      <Link href="/" className={ui.brand}><span>M</span>MAMA</Link>
+      <Link href="/" className={ui.brand}>MAMA</Link>
+      <Suspense fallback={<Nav active={null} />}><CurrentNav /></Suspense>
       <Suspense fallback={null}><AccountMenu /></Suspense>
     </header>
     {/* 화면 어딘가가 기다리는 중이면(불러오는 중·요청 처리 중) CSS가 이 막대를 보여 준다 */}
     <div className={ui.loadingBar} aria-hidden="true" />
     <div className={ui.workspace}>
-      <Suspense fallback={<Nav active={null} />}><CurrentNav /></Suspense>
       <main id="main" className={ui.main} tabIndex={-1}>
         <div className={ui.content}>{children}</div>
       </main>
