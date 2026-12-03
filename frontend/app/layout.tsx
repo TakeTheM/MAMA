@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { Noto_Sans_KR } from "next/font/google";
+import { IBM_Plex_Sans_KR } from "next/font/google";
 import { AppFrame } from "@/components/ui/app-shell";
 import "./globals.css";
 
-const noto = Noto_Sans_KR({
-  variable: "--font-noto-kr",
+const plex = IBM_Plex_Sans_KR({
+  variable: "--font-kr",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
 });
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${noto.variable} h-full antialiased`}>
+    <html lang="ko" className={`${plex.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col"><AppFrame>{children}</AppFrame></body>
     </html>
   );

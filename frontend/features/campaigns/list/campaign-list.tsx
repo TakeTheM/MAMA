@@ -20,11 +20,11 @@ const GROUPS = {
   canceled: ["취소"],
 } satisfies Record<string, CampaignStatus[]>;
 type Filter = "all" | keyof typeof GROUPS;
-const FILTERS: [Filter, string][] = [["all", "전체"], ["action", "조치 필요"], ["progress", "진행 중"], ["running", "집행중"], ["waiting", "성과 입력 대기"], ["done", "완료"], ["canceled", "취소"]];
+const FILTERS: [Filter, string][] = [["all", "전체"], ["action", "조치 필요"], ["progress", "준비 중"], ["running", "집행중"], ["waiting", "성과 입력 대기"], ["done", "완료"], ["canceled", "취소"]];
 /** 위쪽 요약 칸. 누르면 같은 조건으로 아래 목록을 거른다. */
 const STATS: { key: keyof typeof GROUPS; label: string; hint: string }[] = [
-  { key: "action", label: "조치 필요", hint: "수정 요청 · 플랫폼 반려" },
-  { key: "progress", label: "진행 중", hint: "기획 ~ 게시 예약" },
+  { key: "action", label: "조치 필요", hint: "수정 요청, 플랫폼 반려" },
+  { key: "progress", label: "준비 중", hint: "기획부터 게시 예약까지" },
   { key: "running", label: "집행중", hint: "플랫폼에 올라간 광고" },
   { key: "waiting", label: "성과 입력 대기", hint: "종료된 광고" },
 ];
@@ -95,12 +95,15 @@ export function CampaignListScreen() {
       <section aria-label="상태 요약" className={styles.summary}>
         {STATS.map((stat) => <button key={stat.key} type="button" className={styles.stat} data-alert={stat.key === "action" && count(GROUPS.action) > 0} data-active={filter === stat.key}
           aria-label={`${stat.label} ${count(GROUPS[stat.key])}개 보기`} onClick={() => setFilter(filter === stat.key ? "all" : stat.key)}>
-          <span>{stat.key === "action" && <i />}{stat.label}</span><strong>{count(GROUPS[stat.key])}</strong><small>{stat.hint}</small>
+          <span>{stat.key === "action" && <i />}{stat.label}</span><strong>{count(GROUPS[stat.key])}건</strong><small>{stat.hint}</small>
         </button>)}
       </section>
-      <section aria-label="캠페인 목록" className={ui.stack}>
+      <section aria-label="캠페인 목록" className={styles.listCard}>
+        <div className={styles.listHead}>
+          <h2 className={styles.listTitle}>내 캠페인</h2>
         <div className={ui.pills} role="group" aria-label="상태로 거르기">
           {FILTERS.map(([key, label]) => <button key={key} type="button" className={ui.pill} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} {key === "all" ? items.length : count(GROUPS[key])}</button>)}
+        </div>
         </div>
         <CampaignTable items={visible} column="next" />
       </section>
@@ -113,7 +116,7 @@ export function PerformanceListScreen() {
   const rows = items?.filter((item) => inGroup([...GROUPS.waiting, ...GROUPS.done], item.status)) ?? [];
   return <AppShell>
     <div className={ui.pageHead}><div><h1>성과 기록</h1><p className={ui.lead}>끝난 광고의 성과 숫자를 넣고, 요약과 다음 광고 제안을 확인해요.</p></div></div>
-    {!items ? <ListState error={error} retry={retry} /> : <section aria-label="성과 기록 목록" className={ui.stack}>
+    {!items ? <ListState error={error} retry={retry} /> : <section aria-label="성과 기록 목록" className={styles.listCard}>
       <CampaignTable items={rows} column="roas" empty="아직 끝난 광고가 없어요. 집행중인 광고를 종료 기록하면 여기에 나와요." />
     </section>}
   </AppShell>;
@@ -129,11 +132,11 @@ function CampaignTable({ items, column, empty = "이 조건에 맞는 캠페인�
         const quiet = item.status === "취소";
         return <tr key={item.id} data-quiet={quiet}>
           <td><Link href={campaignPath(item.id, item.status)}>{item.name}</Link></td>
-          <td>{item.channels.join(" · ")}</td>
+          <td>{item.channels.join(", ")}</td>
           <td><StatusBadge status={item.status} size="sm" /></td>
           {/* data-label: 휴대폰에서 표를 카드로 바꿔 보여 줄 때 칸 이름으로 쓴다 */}
           {column === "next"
-            ? <td data-label="다음 할 일" data-urgent={step.urgent ?? false}>{step.text}</td>
+            ? <td data-label="다음 할 일" data-urgent={step.urgent ?? false}><span className={styles.next}>{step.text}{!quiet && <Icon name="chevron" size={16} />}</span></td>
             : <td data-label="ROAS">{item.status === "종료" ? <span data-urgent="true">성과 숫자 입력</span> : item.roas === null ? "계산할 수 없음" : `${item.roas.toLocaleString("ko-KR")}%`}</td>}
           <td data-label="최근 변경" className={styles.time}><time dateTime={item.updatedAt}>{formatShortTime(item.updatedAt)}</time></td>
         </tr>;

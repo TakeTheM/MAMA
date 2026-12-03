@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -23,10 +24,17 @@ function activeNav(pathname: string): NavKey {
   return "campaigns";
 }
 
+function Brand() {
+  return <Link href="/" className={ui.brand}><Image src="/brand/mama-logo.svg" alt="MAMA" width={99} height={36} priority /></Link>;
+}
+
 function Nav({ active }: { active: NavKey | null }) {
-  return <nav className={ui.sidebar} aria-label="주 메뉴">
-    {NAV.map((item) => <Link key={item.key} href={item.href} aria-current={item.key === active ? "page" : undefined}><Icon name={item.icon} />{item.label}</Link>)}
-  </nav>;
+  return <aside className={ui.sidebar}>
+    <Brand />
+    <nav aria-label="주 메뉴">
+      {NAV.map((item) => <Link key={item.key} href={item.href} aria-current={item.key === active ? "page" : undefined}><Icon name={item.icon} />{item.label}</Link>)}
+    </nav>
+  </aside>;
 }
 function CurrentNav() {
   const pathname = usePathname();
@@ -41,17 +49,19 @@ function CurrentNav() {
 export function AppFrame({ children }: { children: ReactNode }) {
   return <div className={ui.shell}>
     <a className={ui.skip} href="#main">본문으로 건너뛰기</a>
-    <header className={ui.topbar}>
-      <Link href="/" className={ui.brand}><span>M</span>MAMA</Link>
-      <Suspense fallback={null}><AccountMenu /></Suspense>
-    </header>
     {/* 화면 어딘가가 기다리는 중이면(불러오는 중·요청 처리 중) CSS가 이 막대를 보여 준다 */}
     <div className={ui.loadingBar} aria-hidden="true" />
     <div className={ui.workspace}>
       <Suspense fallback={<Nav active={null} />}><CurrentNav /></Suspense>
-      <main id="main" className={ui.main} tabIndex={-1}>
-        <div className={ui.content}>{children}</div>
-      </main>
+      <div className={ui.mainColumn}>
+        <header className={ui.topbar}>
+          <span className={ui.topbarBrand}><Brand /></span>
+          <Suspense fallback={null}><AccountMenu /></Suspense>
+        </header>
+        <main id="main" className={ui.main} tabIndex={-1}>
+          <div className={ui.content}>{children}</div>
+        </main>
+      </div>
     </div>
   </div>;
 }

@@ -81,7 +81,7 @@ function writeDraft(plan: PlanInput, channel: Channel, variant = 0): ChannelCopy
     ? `${intro}${product} 나왔어요. ${point}. ${ask}`
     : `${intro}오늘 소개할 상품은 ${product}예요.\n${point}.\n가격은 ${Number(plan.price).toLocaleString("ko-KR")}원이에요. ${ask}`;
   const base = product.replace(/\s/g, "");
-  return { caption, hashtags: [`#${base}`, `#${plan.category}`, channel === "틱톡" ? "#추천템" : "#동네가게", "#소상공인"] };
+  return { caption, hashtags: [`#${base}`, `#${plan.category || "추천"}`, channel === "틱톡" ? "#추천템" : "#동네가게", "#소상공인"] };
 }
 
 function plan(values: Partial<PlanInput> & Pick<PlanInput, "productName" | "channels">): PlanInput {

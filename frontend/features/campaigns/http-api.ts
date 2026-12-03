@@ -1,6 +1,6 @@
 import { type CampaignStatus, type Channel } from "@/lib/campaign-status";
 import { HttpError, apiFetch } from "@/lib/api/http";
-import { parseNumberInput } from "@/lib/number-input";
+import { formatNumberInput, parseNumberInput } from "@/lib/number-input";
 import {
   type Campaign, type CampaignAction, type CampaignApi, type CampaignSummary, type Category, type ChannelCopy, type Goal,
   type HistoryEntry, type Performance, type PerformanceInput, type PlanInput, type RiskFinding, type RiskRule, ApiError, CATEGORIES, GOALS,
@@ -74,7 +74,7 @@ const nonBlank = (value: string) => (value.trim() ? value : undefined);
 function planBody(plan: PlanInput, creating: boolean) {
   const body: Record<string, unknown> = {
     product_name: nonBlank(plan.productName), product_description: nonBlank(plan.productDescription),
-    product_category: plan.category, product_price: toNumber(plan.price) ?? undefined, goal: plan.goal,
+    product_category: plan.category || undefined, product_price: toNumber(plan.price) ?? undefined, goal: plan.goal || undefined,
     channels: plan.channels.map((channel) => TO_API[channel]),
     initial_budget_amount: toNumber(plan.budgetAmount) ?? (creating ? null : undefined),
     initial_budget_days: toNumber(plan.budgetDays) ?? (creating ? null : undefined),
@@ -150,11 +150,11 @@ export function toCampaign(out: CampaignOut, extra: { history?: HistoryOut[]; pe
     id: String(out.id), ownerId: String(out.owner_id), name: campaignName(out), status: out.status, updatedAt: out.updated_at,
     plan: {
       productName: out.product_name ?? "", productDescription: out.product_description ?? "",
-      price: out.product_price === null ? "" : String(out.product_price),
-      category: (CATEGORIES as string[]).includes(out.product_category ?? "") ? out.product_category as Category : "식품",
-      goal: (GOALS as string[]).includes(out.goal ?? "") ? out.goal as Goal : "구매 늘리기",
+      price: out.product_price === null ? "" : formatNumberInput(String(out.product_price)),
+      category: (CATEGORIES as string[]).includes(out.product_category ?? "") ? out.product_category as Category : "",
+      goal: (GOALS as string[]).includes(out.goal ?? "") ? out.goal as Goal : "",
       channels: out.channels.map((channel) => TO_UI[channel]),
-      budgetAmount: String(out.initial_budget_amount), budgetDays: String(out.initial_budget_days),
+      budgetAmount: formatNumberInput(String(out.initial_budget_amount)), budgetDays: String(out.initial_budget_days),
     },
     drafts: Object.fromEntries(Object.entries(out.drafts).map(([channel, draft]) => [TO_UI[channel as ApiChannel], { caption: draft.caption, hashtags: draft.hashtags }])),
     reference: out.reference_campaign_id ? { id: String(out.reference_campaign_id), name: extra.referenceName ?? `캠페인 #${out.reference_campaign_id}`, roas: null } : undefined,
