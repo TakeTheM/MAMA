@@ -7,6 +7,7 @@ from app.llm import LLMClient
 from app.models import CampaignStatus as S
 from app.performance import feedback_context
 from app.schemas import DraftResult
+from app.social_trends import draft_keywords
 from app.trends import relevant_keywords, trending_keywords
 
 
@@ -29,11 +30,14 @@ def generate(db: Session, campaign_id: int, owner_id: int, llm: LLMClient):
     )}
     if previous is not None:
         payload["previous_campaign"] = previous
-    db.commit()  # Never hold a database lock while waiting for a provider.
-    keywords = relevant_keywords(
-        trending_keywords(), payload["product_name"], payload["product_description"],
-        payload["product_category"], payload["target_audience"],
+    product_fields = (
+        payload["product_name"], payload["product_description"], payload["product_category"], payload["target_audience"],
     )
+    social_keywords = draft_keywords(db, *product_fields)
+    if social_keywords:
+        payload["social_trend_keywords"] = social_keywords
+    db.commit()  # Never hold a database lock while waiting for a provider.
+    keywords = relevant_keywords(trending_keywords(), *product_fields)
     if keywords:
         payload["google_trends_keywords"] = keywords
     result = llm.complete("draft", payload, DraftResult)
@@ -47,6 +51,8 @@ def generate(db: Session, campaign_id: int, owner_id: int, llm: LLMClient):
     campaign.reference_campaign_id = reference_id
     snapshot = history_snapshot(campaign)
     snapshot["google_trends_keywords"] = keywords
+    if social_keywords:
+        snapshot["social_trend_keywords"] = social_keywords
     record_transition(db, campaign, S.DRAFTED, utcnow(), snapshot=snapshot)
     db.commit()
     return present(db, campaign)

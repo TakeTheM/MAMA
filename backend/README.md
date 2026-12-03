@@ -42,7 +42,7 @@ Supabase Transaction pooler에는 `NullPool`과 `prepare_threshold=None`을 적�
 
 ### Vercel 배포
 
-백엔드 프로젝트의 Root Directory를 `backend`로 지정하고 Production의 `DATABASE_URL`에 백엔드가 사용할 PostgreSQL 주소를 설정합니다. 빌드 명령 재정의가 켜져 있다면 해제해 `pyproject.toml`의 빌드 스크립트가 실행되도록 합니다. 프로덕션 빌드는 앱 배포 전에 같은 DB에서 이 백엔드에 필요한 리비전(기본 `0007`, `MIGRATION_TARGET`으로 변경)까지만 `alembic upgrade`를 실행합니다. 스키마를 변경할 수 있는 DB 계정이 필요합니다.
+백엔드 프로젝트의 Root Directory를 `backend`로 지정하고 Production의 `DATABASE_URL`에 백엔드가 사용할 PostgreSQL 주소를 설정합니다. 빌드 명령 재정의가 켜져 있다면 해제해 `pyproject.toml`의 빌드 스크립트가 실행되도록 합니다. 프로덕션 빌드는 앱 배포 전에 같은 DB에서 이 백엔드에 필요한 리비전(기본 `0008`, `MIGRATION_TARGET`으로 변경)까지만 `alembic upgrade`를 실행합니다. 스키마를 변경할 수 있는 DB 계정이 필요합니다.
 
 프리뷰 빌드는 DB를 변경하지 않습니다. 프리뷰용 DB는 해당 환경의 `DATABASE_URL`을 지정한 뒤 `backend/`에서 `uv run alembic upgrade head`로 별도로 준비합니다. 이미 배포한 환경에서 `relation "campaigns" does not exist`가 발생하면, 해당 배포와 같은 DB 및 스키마에 마이그레이션을 적용하고 `GET /api/health/db`가 200을 반환하는지 확인합니다.
 
@@ -58,7 +58,7 @@ Supabase Transaction pooler에는 `NullPool`과 `prepare_threshold=None`을 적�
 
 ### 배포 순서 (Supabase Auth 전환)
 
-운영 빌드는 기본으로 `0007`까지 적용합니다. `0007`은 `users.supabase_user_id`를 추가하고 예전 쿠키 세션 표(`auth_sessions`)를 지웁니다. 프론트는 이미 Bearer 토큰만 보내므로 예전 세션은 쓸 곳이 없습니다.
+운영 빌드는 기본으로 `0008`까지 적용합니다. `0008`은 소셜 트렌드 스냅샷 테이블을 추가합니다. `0007`은 `users.supabase_user_id`를 추가하고 예전 쿠키 세션 표(`auth_sessions`)를 지웁니다. 프론트는 이미 Bearer 토큰만 보내므로 예전 세션은 쓸 곳이 없습니다.
 
 - DB가 아직 `0006` 전이면 `0006`(캠페인 소유자 NOT NULL)도 함께 적용됩니다. 소유자 없는 캠페인이 남아 있으면 DDL 전에 멈추므로, Vercel 환경변수 `LEGACY_OWNER_EMAIL`에 넘겨받을 셀러의 Google 이메일을 넣고 다시 배포하거나 직접 적용합니다.
 
@@ -74,6 +74,18 @@ LEGACY_OWNER_EMAIL='owner@gmail.com' uv run alembic upgrade 0007
 초안 생성 시 백엔드는 한국 Google Trends 공개 RSS를 조회합니다. Google에 보내는 요청에는 캠페인 정보가 포함되지 않습니다. `trust_env=False`로 환경 변수의 프록시 설정을 사용하지 않고, HTTPS 피드로 직접 요청합니다. 백엔드 인스턴스별로 성공한 목록을 10분간 캐시합니다. 갱신 중인 다른 요청은 바로 기존 방식으로 초안을 생성합니다. 피드 실패나 3초 마감 시에도 초안 생성은 계속됩니다.
 
 상품 정보나 타깃층에 전체 검색어가 나오는 후보를 최대 5개 전달합니다. `GET /{id}/history`의 초안 생성 이력 `snapshot.google_trends_keywords`에서 LLM에 전달한 목록을 확인할 수 있습니다.
+
+### 소셜 트렌드 주기 수집
+
+백엔드 Vercel 프로젝트에 배포하면 하루 한 번 오전 9시(한국 시간) 시간대에 최신 스냅샷을 수집합니다. `CRON_SECRET`을 백엔드 환경에 설정하면 Vercel이 갱신 요청을 인증합니다. 마지막 정상 스냅샷은 일시적인 요청 실패 시 유지하고 36시간이 지난 데이터는 초안에서 제외합니다.
+
+| 소스 | 설정과 수집 범위 |
+| --- | --- |
+| YouTube | `YOUTUBE_DATA_API_KEY`에 YouTube Data API를 활성화한 키를 설정합니다. 한국 `mostPopular` 차트의 음악·영화·게임 영상에서 태그를 수집합니다. |
+| Instagram | Facebook Login 기반 Instagram 전문 계정의 `INSTAGRAM_GRAPH_USER_ID`, Hashtag Search 권한이 있는 `INSTAGRAM_GRAPH_ACCESS_TOKEN`, 초기 해시태그 목록 `INSTAGRAM_TREND_HASHTAGS`(쉼표 구분, 최대 5개)를 설정합니다. 초기 해시태그의 최근 공개 게시물에서 반복해서 등장한 해시태그를 수집합니다. |
+| TikTok | Creative Center에서 수동 확인할 수 있습니다. 상업용 자동 수집에 사용할 공식 해시태그 API 접근 경로가 확인되면 추가합니다. |
+
+각 소스는 해당 자격 증명이 있는 경우에만 호출합니다. 출처별 키워드만 보관하며 게시물 본문, 계정 정보, 동영상 제목은 저장하지 않습니다. 초안은 상품 정보와 전체 단어가 일치하는 소셜 키워드를 최대 5개까지 참고합니다. 전달 목록은 초안 생성 이력의 `snapshot.social_trend_keywords`에서 확인할 수 있습니다.
 
 ### 캠페인 API
 

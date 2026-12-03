@@ -103,3 +103,12 @@ class CampaignStatusHistory(Base):
     changed_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     recorded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     snapshot: Mapped[dict] = mapped_column(JSON)
+
+
+class SocialTrendSnapshot(Base):
+    __tablename__ = "social_trend_snapshots"
+    __table_args__ = TABLE_OPTIONS
+
+    source: Mapped[str] = mapped_column(String(20), primary_key=True)
+    collected_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    keywords: Mapped[list[str]] = mapped_column(JSON, nullable=False)
