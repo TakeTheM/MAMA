@@ -87,7 +87,8 @@ def mysql_engine():
 
 
 @pytest.fixture
-def api(mysql_engine):
+def api(mysql_engine, monkeypatch):
+    monkeypatch.setattr("app.drafts.trending_keywords", lambda: ("동네 빵", "유명인 동네 빵"))
     def clean():
         with mysql_engine.begin() as connection:
             for table in reversed(Base.metadata.sorted_tables):
