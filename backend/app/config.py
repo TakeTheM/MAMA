@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     )
 
     database_url: str = ""
+    cron_secret: SecretStr = SecretStr("")
+    youtube_data_api_key: SecretStr = SecretStr("")
+    instagram_graph_access_token: SecretStr = SecretStr("")
+    instagram_graph_user_id: str = ""
+    instagram_trend_hashtags: str = ""
     llm_api_key: SecretStr = SecretStr("")
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = ""

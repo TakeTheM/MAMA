@@ -10,12 +10,13 @@ from alembic.config import Config
 from cryptography.hazmat.primitives.asymmetric import ec
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from app.auth import SupabaseIdentity, SupabaseTokenVerifier, get_token_verifier, upsert_user
 from app.config import Settings, get_settings
 from app.database import Base, get_db, make_engine, normalize_database_url, utcnow
+from app.models import SocialTrendSnapshot
 from main import app
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -92,7 +93,10 @@ def api(mysql_engine, monkeypatch):
     def clean():
         with mysql_engine.begin() as connection:
             for table in reversed(Base.metadata.sorted_tables):
-                connection.execute(delete(table))
+                if table is SocialTrendSnapshot.__table__:
+                    connection.execute(update(table).values(collected_at=None, keywords=[]))
+                else:
+                    connection.execute(delete(table))
 
     clean()
 

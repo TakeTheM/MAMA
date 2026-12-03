@@ -22,7 +22,7 @@
 
 ## 광고 초안의 외부 데이터
 
-F-01은 한국 [Google Trends 급상승 검색어 RSS](https://trends.google.com/trending/rss?geo=KR)를 참고한다. RSS 없이도 초안을 생성할 수 있다. 배포 환경에서의 접근 안정성과 이 방식의 이용 조건은 팀 확인이 남아 있다.
+F-01은 한국 [Google Trends 급상승 검색어 RSS](https://trends.google.com/trending/rss?geo=KR)를 참고한다. RSS 없이도 초안을 생성할 수 있다. 배포 환경에서의 접근 안정성과 이 방식의 이용 조건은 팀 확인이 남아 있다. YouTube 한국 인기 차트와 Instagram 초기 해시태그도 설정에 따라 하루 한 번 수집한다. 소셜 태그 스냅샷은 36시간 후 사용을 중단하며 초안 이력에는 출처별 개수만 기록한다. Instagram 앱 권한·검수와 실제 상품의 매칭 비율은 운영 적용 전 확인한다.
 
 ## 제외 (이번에 만들지 않음)
 
