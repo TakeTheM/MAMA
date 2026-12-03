@@ -69,6 +69,12 @@ LEGACY_OWNER_EMAIL='owner@gmail.com' uv run alembic upgrade 0007
 - 배포 전에 백엔드 Vercel 환경변수 `SUPABASE_URL`을 설정합니다. 예전 `GOOGLE_*`·`JWT_SECRET`·`COOKIE_SECURE`는 지워도 됩니다.
 - `0007`을 되돌리면 `auth_sessions`는 빈 표로 다시 만들어집니다(예전 세션은 복구되지 않음).
 
+### Google Trends
+
+초안 생성 시 백엔드는 한국 Google Trends 공개 RSS를 조회합니다. Google에 보내는 요청에는 캠페인 정보가 포함되지 않습니다. `trust_env=False`로 환경 변수의 프록시 설정을 사용하지 않고, HTTPS 피드로 직접 요청합니다. 백엔드 인스턴스별로 성공한 목록을 10분간 캐시합니다. 갱신 중인 다른 요청은 바로 기존 방식으로 초안을 생성합니다. 피드 실패나 3초 마감 시에도 초안 생성은 계속됩니다.
+
+상품 정보나 타깃층에 전체 검색어가 나오는 후보를 최대 5개 전달합니다. `GET /{id}/history`의 초안 생성 이력 `snapshot.google_trends_keywords`에서 LLM에 전달한 목록을 확인할 수 있습니다.
+
 ### 캠페인 API
 
 컬렉션 URL은 **끝 슬래시 없는 `/api/v1/campaigns`**입니다. 모든 호출자가 같은 작업공간의 캠페인을 조회하고 상태에 따라 수정할 수 있습니다. 외부 접근을 제한해야 하는 환경에서는 서비스 앞단에서 접근을 제어합니다. 기존 DB에는 `alembic upgrade head`를 적용합니다. 기존 캠페인과 이력은 보존됩니다.
