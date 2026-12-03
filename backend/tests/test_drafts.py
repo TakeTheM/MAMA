@@ -56,6 +56,8 @@ def test_generate_drafts(client, fake_llm):
     history = client.get(path + "/history").json()
     assert len(history) == 2 and history[-1]["next_status"] == "초안 생성됨"
     payload = fake_llm.calls[0][1]
+    assert payload["google_trends_keywords"] == ["동네 빵집"]
+    assert payload["product_category"] == "식품"
     assert not {"owner_id", "customer_name", "address", "phone", "cost", "id"} & payload.keys()
 
 

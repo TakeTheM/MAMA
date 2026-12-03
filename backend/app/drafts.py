@@ -7,6 +7,7 @@ from app.llm import LLMClient
 from app.models import CampaignStatus as S
 from app.performance import feedback_context
 from app.schemas import DraftResult
+from app.trends import trending_keywords
 
 
 def generate(db: Session, campaign_id: int, owner_id: int, llm: LLMClient):
@@ -23,12 +24,15 @@ def generate(db: Session, campaign_id: int, owner_id: int, llm: LLMClient):
     channels = list(campaign.channels)
     reference_id, previous = feedback_context(db, owner_id)
     payload = {key: getattr(campaign, key) for key in (
-        "product_name", "product_description", "product_price", "goal", "target_audience", "channels",
+        "product_name", "product_description", "product_category", "product_price", "goal", "target_audience", "channels",
         "initial_budget_amount", "initial_budget_days",
     )}
     if previous is not None:
         payload["previous_campaign"] = previous
     db.commit()  # Never hold a database lock while waiting for a provider.
+    keywords = trending_keywords()
+    if keywords:
+        payload["google_trends_keywords"] = list(keywords)
     result = llm.complete("draft", payload, DraftResult)
     if set(result.drafts) != set(channels):
         raise HTTPException(502, "선택한 모든 채널의 초안이 필요합니다")
