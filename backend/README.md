@@ -81,11 +81,11 @@ LEGACY_OWNER_EMAIL='owner@gmail.com' uv run alembic upgrade 0007
 
 | 소스 | 설정과 수집 범위 |
 | --- | --- |
-| YouTube | `YOUTUBE_DATA_API_KEY`에 YouTube Data API를 활성화한 키를 설정합니다. 한국 `mostPopular` 차트의 음악·영화·게임 영상에서 태그를 수집합니다. |
+| YouTube | `YOUTUBE_DATA_API_KEY`에 YouTube Data API를 활성화한 키를 설정합니다. 카테고리 필터 없이 한국 `mostPopular` 차트를 조회하고 영상 태그를 차트 순서대로 수집합니다. |
 | Instagram | Facebook Login 기반 Instagram 전문 계정의 `INSTAGRAM_GRAPH_USER_ID`, Hashtag Search 권한이 있는 `INSTAGRAM_GRAPH_ACCESS_TOKEN`, 초기 해시태그 목록 `INSTAGRAM_TREND_HASHTAGS`(쉼표 구분, 최대 5개)를 설정합니다. 초기 해시태그의 최근 공개 게시물에서 반복해서 등장한 해시태그를 수집합니다. |
 | TikTok | Creative Center에서 수동 확인할 수 있습니다. 상업용 자동 수집에 사용할 공식 해시태그 API 접근 경로가 확인되면 추가합니다. |
 
-각 소스는 해당 자격 증명이 있는 경우에만 호출합니다. 출처별 키워드만 보관하며 게시물 본문, 계정 정보, 동영상 제목은 저장하지 않습니다. 초안은 상품 정보와 전체 단어가 일치하는 소셜 키워드를 최대 5개까지 참고합니다. 전달 목록은 초안 생성 이력의 `snapshot.social_trend_keywords`에서 확인할 수 있습니다.
+각 소스는 해당 자격 증명이 있는 경우에만 호출합니다. 출처별 키워드만 보관하며 게시물 본문, 계정 정보, 동영상 제목은 저장하지 않습니다. 초안은 상품 정보와 전체 단어가 일치하는 소셜 키워드를 최대 5개까지 참고합니다. 초안 생성 이력의 `snapshot.social_trend_keyword_counts`에는 출처별 전달 개수만 기록합니다. 모든 소스가 실패하면 502, 설정된 소스가 없으면 503을 반환합니다.
 
 ### 캠페인 API
 

@@ -51,8 +51,7 @@ def generate(db: Session, campaign_id: int, owner_id: int, llm: LLMClient):
     campaign.reference_campaign_id = reference_id
     snapshot = history_snapshot(campaign)
     snapshot["google_trends_keywords"] = keywords
-    if social_keywords:
-        snapshot["social_trend_keywords"] = social_keywords
+    snapshot["social_trend_keyword_counts"] = {source: len(terms) for source, terms in social_keywords.items()}
     record_transition(db, campaign, S.DRAFTED, utcnow(), snapshot=snapshot)
     db.commit()
     return present(db, campaign)

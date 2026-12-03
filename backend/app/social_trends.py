@@ -11,6 +11,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -51,21 +52,22 @@ async def _youtube(client, api_key):
         },
         headers={"X-Goog-Api-Key": api_key},
     )
-    counts = Counter()
-    for video in payload["items"]:
-        tags = video.get("snippet", {}).get("tags", [])
-        counts.update({
-            " ".join(tag.casefold().split()) for tag in tags
-            if isinstance(tag, str) and 0 < len(tag.strip()) <= 60
-        })
-    return sorted(counts, key=lambda tag: (-counts[tag], tag))[:MAX_KEYWORDS]
+    keywords = dict.fromkeys(
+        " ".join(tag.casefold().split())
+        for video in payload["items"]
+        for tag in video.get("snippet", {}).get("tags", [])
+        if isinstance(tag, str) and 0 < len(tag.strip()) <= 60
+    )
+    return list(keywords)[:MAX_KEYWORDS]
 
 
 async def _instagram_seed(client, params, headers, seed):
     match = await _read_json(client, f"{GRAPH_API}/ig_hashtag_search", params={**params, "q": seed}, headers=headers)
-    if not match["data"]:
-        return {}
-    hashtag_id = match["data"][0]["id"]
+    if "data" in match:
+        if not match["data"]:
+            return {}
+        match = match["data"][0]
+    hashtag_id = match["id"]
     if not isinstance(hashtag_id, str) or not re.fullmatch(r"[0-9]+", hashtag_id):
         raise ValueError("Unexpected Instagram hashtag ID")
     posts = await _read_json(
@@ -87,7 +89,7 @@ async def _instagram(client, token, user_id, seeds):
         posts.update(batch)
     counts = Counter(tag for hashtags in posts.values() for tag in hashtags)
     ordered = sorted(counts, key=lambda tag: (-counts[tag], tag))
-    return [tag for tag in ordered if counts[tag] >= 2][:MAX_KEYWORDS]
+    return [tag for tag in ordered if counts[tag] >= 2 and tag not in seeds][:MAX_KEYWORDS]
 
 
 async def _collect(settings: Settings):
@@ -158,16 +160,23 @@ def refresh(
     started_at = utcnow()
     collected = asyncio.run(_collect(settings))
     snapshots = db.scalars(select(SocialTrendSnapshot).order_by(SocialTrendSnapshot.source).with_for_update()).all()
-    statuses = dict.fromkeys(collected, "failed")
+    statuses = dict.fromkeys(collected, "no_row")
     for row in snapshots:
         keywords = collected.get(row.source)
         if keywords is not None and (row.collected_at is None or started_at >= row.collected_at):
             row.keywords = keywords
             row.collected_at = started_at
-        if keywords is not None:
-            statuses[row.source] = "ok"
+        if row.source in collected:
+            statuses[row.source] = "ok" if keywords is not None else "failed"
         if row.collected_at and row.collected_at < started_at - SNAPSHOT_MAX_AGE:
             row.keywords = []
             row.collected_at = None
     db.commit()
-    return {"sources": statuses}
+    result = {"sources": statuses}
+    if not statuses:
+        logger.warning("Social trend refresh skipped because no source is configured")
+        return JSONResponse(result, status_code=503)
+    if "ok" not in statuses.values():
+        logger.error("Social trend refresh failed for all configured sources")
+        return JSONResponse(result, status_code=502)
+    return result
