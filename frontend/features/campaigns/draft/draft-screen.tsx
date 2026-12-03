@@ -12,7 +12,7 @@ import { type Channel, campaignPath } from "@/lib/campaign-status";
 import { useCampaign } from "../api-context";
 import { LENGTH_RULE, channelLength } from "../channel-length";
 import { type Campaign, type ChannelCopy, CHANNEL_LIMITS } from "../model";
-import { Feedback, Heading, LoadGate, WrongStage } from "../shared";
+import { CopiesView, Feedback, Heading, LoadGate, PastStageNote, WrongStage, isPastStep } from "../shared";
 import styles from "./draft.module.css";
 
 /** 03 초안 확인·수정 (US-01, US-02) */
@@ -23,7 +23,9 @@ export function DraftScreen({ campaignId }: { campaignId: string }) {
       <Heading campaign={campaign} pending={session.pending} onCancel={() => session.run((api) => api.cancel(campaign.id), "캠페인을 취소했어요.")} />
       {campaign.allowedActions.includes("request-review") && campaign.status === "초안 생성됨"
         ? <DraftEditor key={campaign.id} campaign={campaign} session={session} />
-        : <>
+        : isPastStep(campaign, 1)
+          ? <><PastStageNote campaign={campaign} /><CopiesView campaign={campaign} title={isPastStep(campaign, 2) ? "승인된 문구" : "저장된 문구"} /></>
+          : <>
           <WrongStage campaign={campaign}>이 캠페인은 지금 ‘{campaign.status}’ 단계예요. <Link className={ui.textLink} href={campaignPath(campaign.id, campaign.status)}>지금 단계 화면으로 가기</Link></WrongStage>
           <Feedback pending={session.pending} error={session.error} notice={session.notice} />
         </>}
@@ -85,7 +87,7 @@ function DraftEditor({ campaign, session }: { campaign: Campaign; session: Sessi
 
   return <div className={`${ui.columns} ${ui.columnsWide}`}>
     <UnsavedGuard when={dirty.length > 0} message={`${dirty.join(", ")} 초안에서 고친 내용이 사라져요. 남기려면 ‘돌아가기’를 누르고 ‘저장’을 눌러 주세요.`} />
-    <section aria-label="초안 편집" className={ui.stack} aria-busy={session.pending}>
+    <section aria-label="초안 편집" className={ui.card} aria-busy={session.pending}>
       <div className={styles.tabRow}>
         <div role="tablist" aria-label="채널" className={ui.tabs}>
           {channels.map((channel) => <button key={channel} id={`tab-${channel}`} role="tab" type="button" className={ui.tab} aria-selected={channel === active} aria-controls="draft-panel" tabIndex={channel === active ? 0 : -1} onKeyDown={onTabKey} onClick={() => setActive(channel)}>{channel}{dirty.includes(channel) && <span className={styles.dot} aria-label="저장 안 됨" />}</button>)}
@@ -140,13 +142,14 @@ function DraftEditor({ campaign, session }: { campaign: Campaign; session: Sessi
   </div>;
 }
 
+/** 게시물 모양 미리보기. 사진은 MAMA가 만들지 않아서 자리만 작게 표시한다. */
 function Preview({ channel, name, copy }: { channel: Channel; name: string; copy: ChannelCopy }) {
   const short = copy.caption.length > 90 ? `${copy.caption.slice(0, 90)}…` : copy.caption;
   return <div className={styles.preview} data-channel={channel}>
-    <div className={styles.previewHead}><span aria-hidden="true" /><b>우리 가게</b></div>
-    {channel !== "X" && <div className={styles.previewImage}>{name || "상품"} 이미지</div>}
+    <div className={styles.previewHead}><span aria-hidden="true" /><b>내 계정</b></div>
+    {channel !== "X" && <div className={styles.previewImage}><span>{name || "상품"} 사진 자리</span><small>사진은 플랫폼에 올릴 때 직접 넣어 주세요</small></div>}
     <div className={styles.previewBody}>
-      <p><b>우리 가게</b> {short || "캡션을 입력하면 이렇게 보여요."}</p>
+      <p><b>내 계정</b> {short || "캡션을 입력하면 이렇게 보여요."}</p>
       <p className={styles.previewTags}>{copy.hashtags.slice(0, 5).join(" ")}</p>
     </div>
   </div>;

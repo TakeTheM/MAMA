@@ -10,7 +10,7 @@ import { LoginAgainLink } from "@/components/ui/login-again-link";
 import { Icon } from "@/components/ui/icon";
 import { LoadGate } from "@/components/ui/load-gate";
 import { canceledFrom, money } from "@/lib/campaign-status";
-import { numberFormatError, parseNumberInput } from "@/lib/number-input";
+import { formatNumberInput, numberFormatError, parseNumberInput } from "@/lib/number-input";
 import ui from "@/components/ui/ui.module.css";
 import { type Campaign, REVIEW_WARNING, formatTime, fromSeoulInput } from "./model";
 import { SCENARIOS, type Scenario } from "./mock-adapter";
@@ -23,7 +23,7 @@ export function PublishingShell({ children }: { children: ReactNode }) {
   return <AppShell notice={demo && <DemoNotice>
     {<details><summary>데모 도구</summary><div className={ui.demoPanel}><label htmlFor="scenario">테스트 시나리오</label><select id="scenario" value={demo.scenario} disabled={pending} onChange={(event) => demo.changeScenario(event.target.value as Scenario)}>{SCENARIOS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div></details>}
   </DemoNotice>}>
-    {campaign && <SharedHeading name={campaign.name} status={campaign.status} detail={`${campaign.product} · ${campaign.channels.join(", ")}`} canceledFrom={canceledFrom(campaign.status, campaign.history)} pending={pending}
+    {campaign && <SharedHeading campaignId={campaign.id} name={campaign.name} status={campaign.status} product={campaign.product} channels={campaign.channels} canceledFrom={canceledFrom(campaign.status, campaign.history)} pending={pending}
       onCancel={campaign.allowedActions.includes("cancel") ? () => mutate({ action: "cancel" }) : undefined} />}
     {children}
   </AppShell>;
@@ -54,7 +54,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
   const { error, pending, mutate } = usePublishingSession();
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [amount, setAmount] = useState(String(campaign.initialBudget.amount));
+  const [amount, setAmount] = useState(formatNumberInput(String(campaign.initialBudget.amount)));
   const [days, setDays] = useState(String(campaign.initialBudget.days));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -84,15 +84,15 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
         <div><label htmlFor="scheduled-date">게시 예정일</label><input id="scheduled-date" type="date" min={seoulToday(now)} value={date} onChange={(event) => setDate(event.target.value)} aria-invalid={invalid("scheduledAt")} aria-describedby={`time-help${past ? " past-error" : ""}${error?.field === "scheduledAt" ? " action-error" : ""}`} required /></div>
         <div><label htmlFor="scheduled-time">시각</label><input id="scheduled-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={invalid("scheduledAt")} aria-describedby={`time-help${past ? " past-error" : ""}${error?.field === "scheduledAt" ? " action-error" : ""}`} required /></div>
       </fieldset>
-      <p id="time-help" className={styles.help}>한국 시간(KST) 기준 · 모든 채널에 같은 시각을 적용합니다.</p>
+      <p id="time-help" className={styles.help}>{iso && !past ? <><b className={styles.chosen}>{formatTime(iso)}</b>에 올릴 예정이에요. </> : null}한국 시간(KST) 기준이고, 모든 채널에 같은 시각을 적용해요.</p>
       {past && <p id="past-error" className={ui.fieldError}><Icon name="alert" size={16} />이미 지난 시각이에요. 지금 이후로 골라 주세요.</p>}
       {nearReview && <ReviewWarning />}
     </section>
     <section className={styles.card} aria-labelledby="budget-title"><div className={styles.cardTitle}><h2 id="budget-title">예산</h2><p className={styles.help}>기획할 때 넣은 예산을 불러왔어요</p></div>
       <fieldset disabled={pending} className={styles.inputGrid}>
-        <div><label htmlFor="budget-amount">금액 (원)</label><input id="budget-amount" type="text" inputMode="numeric" placeholder="예: 50,000" value={amount} onChange={(event) => setAmount(event.target.value)} aria-invalid={invalid("amount")} aria-describedby={describe("amount")} required />
+        <div><label htmlFor="budget-amount">금액</label><div className={styles.unit}><input id="budget-amount" type="text" inputMode="numeric" placeholder="예: 50,000" value={amount} onChange={(event) => setAmount(event.target.value)} onBlur={() => setAmount(formatNumberInput(amount))} aria-invalid={invalid("amount")} aria-describedby={describe("amount")} required /><span aria-hidden="true">원</span></div>
           {formatError.amount && <p id="amount-format" className={ui.fieldError}><Icon name="alert" size={16} />{formatError.amount}</p>}</div>
-        <div><label htmlFor="budget-days">기간 (일)</label><input id="budget-days" type="text" inputMode="numeric" placeholder="예: 7" value={days} onChange={(event) => setDays(event.target.value)} aria-invalid={invalid("days")} aria-describedby={describe("days")} required />
+        <div><label htmlFor="budget-days">기간</label><div className={styles.unit}><input id="budget-days" type="text" inputMode="numeric" placeholder="예: 7" value={days} onChange={(event) => setDays(event.target.value)} aria-invalid={invalid("days")} aria-describedby={describe("days")} required /><span aria-hidden="true">일</span></div>
           {formatError.days && <p id="days-format" className={ui.fieldError}><Icon name="alert" size={16} />{formatError.days}</p>}</div>
       </fieldset>
     </section>
@@ -110,7 +110,7 @@ function ReviewWarning() {
 function ApprovalPanel({ campaign }: { campaign: Campaign }) {
   const approval = [...campaign.history].reverse().find((entry) => entry.to === "승인됨");
   return <aside className={styles.stack} aria-label="승인 정보"><section className={styles.card}><h2>승인된 문구</h2><ApprovedCopies campaign={campaign} /></section>
-    {approval && <div className={styles.approval}><Icon name="check" /><span>{actorName(approval.actor)} · {formatTime(approval.at)} 승인</span></div>}
+    {approval && <div className={styles.approval}><Icon name="check" /><span>{formatTime(approval.at)} 승인, {actorName(approval.actor)}</span></div>}
   </aside>;
 }
 /** 승인된 문구를 채널별로 보여 준다 (채널별 문구가 없던 예전 캠페인은 한 덩어리로) */
@@ -128,6 +128,8 @@ export function RecordsScreen() {
 function RecordsContent() {
   const { campaign, pending, error, warning, mutate } = usePublishingSession();
   const [reason, setReason] = useState("");
+  // 반려는 드문 경우라 평소에는 접어 두고, 사장님이 열었을 때만 사유 칸을 보여 준다.
+  const [rejecting, setRejecting] = useState(false);
   // 게시함·종료는 누르면 시각이 기록되고 되돌릴 수 없어서 한 번 더 묻는다.
   const [confirming, setConfirming] = useState<"publish" | "end" | "reject" | null>(null);
   if (!campaign) return null;
@@ -136,14 +138,16 @@ function RecordsContent() {
   const can = (action: "schedule" | "publish" | "end" | "reject" | "revise") => campaign.allowedActions.includes(action);
   return <div className={styles.columns}>
     <section className={styles.stack} aria-label="지금 할 일" aria-busy={pending}>
-      <div className={styles.recordIntro}><h2>{can("publish") ? "플랫폼에 올리셨나요?" : "게시·종료 기록"}</h2><p>예약 시각: {formatTime(campaign.schedule?.scheduledAt)} · {campaign.channels.join(", ")}</p></div>
+      <div className={styles.recordIntro}><h2>{can("publish") ? "플랫폼에 올리셨나요?" : "게시·종료 기록"}</h2>{campaign.schedule ? <p>예약 시각 {formatTime(campaign.schedule.scheduledAt)}</p> : campaign.status !== "취소" && <p>아직 게시 계획을 정하지 않았어요</p>}</div>
+      {(campaign.publishedAt || campaign.endedAt) && <dl className={`${styles.card} ${styles.facts}`}><div><dt>게시 시각</dt><dd>{formatTime(campaign.publishedAt)}</dd></div><div><dt>종료 시각</dt><dd>{formatTime(campaign.endedAt)}</dd></div></dl>}
       {warning && <ReviewWarning />}
       {can("schedule") && <section className={styles.card}><h2>게시 계획을 먼저 정해 주세요</h2><p className={styles.help}>게시 예정 시각과 예산을 저장한 뒤 게시함·반려를 기록할 수 있습니다.</p><Link className={styles.primary} href={schedulePath(campaign.id)}>게시 시각·예산 정하기</Link></section>}
-      {can("publish") && <section className={`${styles.card} ${styles.featured} ${styles.publishCard}`}><div><h3>올렸어요</h3><p>누른 시각이 게시 시각으로 기록되고 ‘집행중’이 돼요.</p></div>{confirming !== "publish" && <button className={styles.primary} disabled={pending} onClick={() => setConfirming("publish")}>게시함</button>}</section>}
+      {can("publish") && <section className={`${styles.card} ${styles.featured} ${styles.publishCard}`}><div><h3>올렸어요</h3><p>MAMA는 플랫폼에 직접 올리지 않아요. 직접 올린 뒤 눌러 주세요. 누른 시각이 게시 시각으로 기록되고 ‘집행중’이 돼요.</p></div>{confirming !== "publish" && <button className={styles.primary} disabled={pending} onClick={() => setConfirming("publish")}>게시함</button>}</section>}
       {can("publish") && confirming === "publish" && <ConfirmBox id="publish" title="플랫폼에 올린 게 맞나요?" confirmLabel="게시함으로 기록" pendingLabel="기록 중…" pending={pending} onCancel={() => setConfirming(null)} onConfirm={() => void record("publish")}>
         지금 시각이 게시 시각으로 남고 ‘집행중’이 돼요. 기록한 뒤에는 되돌릴 수 없어요.
       </ConfirmBox>}
-      {can("reject") && <form className={styles.card} noValidate onSubmit={(event) => {
+      {can("reject") && !rejecting && <div className={styles.rejectToggle}><span>플랫폼 심사에서 반려됐나요?</span><button type="button" className={styles.linkButton} disabled={pending} aria-expanded={false} onClick={() => setRejecting(true)}>반려 기록하기</button></div>}
+      {can("reject") && rejecting && <form className={styles.card} noValidate onSubmit={(event) => {
         event.preventDefault();
         // 사유가 비었으면 바로 보내서 어느 칸이 틀렸는지 알려 주고, 채웠으면 한 번 더 묻는다.
         if (reason.trim()) setConfirming("reject"); else void mutate({ action: "reject", reason });
@@ -151,7 +155,7 @@ function RecordsContent() {
         ? <ConfirmBox id="reject" title="플랫폼 반려로 기록할까요?" confirmLabel="반려로 기록" pendingLabel="기록 중…" pending={pending} onCancel={() => setConfirming(null)} onConfirm={() => void recordReject()}>
           ‘플랫폼 반려’가 되고 게시 예약으로 돌아갈 수 없어요. 문구를 고친 뒤 다시 검수를 받아야 해요.
         </ConfirmBox>
-        : <div className={styles.alignRight}><button className={styles.secondary} disabled={pending}>반려 기록</button></div>}</form>}
+        : <div className={styles.rejectActions}><button type="button" className={styles.linkButton} disabled={pending} onClick={() => { setRejecting(false); setConfirming(null); }}>접기</button><button className={styles.secondary} disabled={pending}>반려 기록</button></div>}</form>}
       {can("publish") && <div className={styles.dashed}><Icon name="info" /><p>‘집행중’이 되면 종료 버튼이 나와요. 플랫폼에서 광고가 끝난 뒤 눌러서 기록해 주세요.</p></div>}
       {can("end") && <section className={`${styles.card} ${styles.featured}`}><h3>광고가 끝났어요</h3><p>플랫폼에서 광고를 종료한 뒤 기록해 주세요. 기간이 지나도 자동 종료되지 않습니다.</p>{confirming === "end"
         ? <ConfirmBox id="end" title="광고를 종료로 기록할까요?" confirmLabel="종료로 기록" pendingLabel="기록 중…" pending={pending} onCancel={() => setConfirming(null)} onConfirm={() => void record("end")}>
@@ -164,15 +168,14 @@ function RecordsContent() {
       {campaign.status === "취소" && <p className={styles.dashed}>취소된 캠페인입니다. 저장된 기록만 확인할 수 있습니다.</p>}
       {!campaign.allowedActions.length && !["수정 요청", "종료", "취소"].includes(campaign.status) && <p className={styles.dashed}>현재 단계에서는 게시·집행 기록을 변경할 수 없습니다.</p>}
       <Feedback />
-      <details className={`${styles.card} ${styles.disclosure}`}>
-        <summary><span><strong>게시 계획과 승인 문구</strong><small>예약 시각 {formatTime(campaign.schedule?.scheduledAt)} · 예산 {money(campaign.schedule?.amount ?? campaign.initialBudget.amount)}</small></span><Icon name="chevron" size={20} /></summary>
+      {/* 승인 전에 취소된 캠페인에는 보여 줄 게시 계획·승인 문구가 없다 */}
+      {(campaign.schedule || campaign.history.some((entry) => entry.to === "승인됨")) && <details className={`${styles.card} ${styles.disclosure}`}>
+        <summary><span><strong>게시 계획과 승인 문구</strong><small>예산 {money(campaign.schedule?.amount ?? campaign.initialBudget.amount)}, {campaign.schedule?.days ?? campaign.initialBudget.days}일 동안 {campaign.channels.join(", ")}에 게시</small></span><Icon name="chevron" size={20} /></summary>
         <div className={styles.disclosureBody}>
           <section aria-label="게시 계획"><h3 className={styles.subTitle}>게시 계획</h3><PlanFacts campaign={campaign} /></section>
           <section aria-label="승인된 문구"><h3 className={styles.subTitle}>승인된 문구</h3><ApprovedCopies campaign={campaign} /></section>
         </div>
-      </details>
-      {(campaign.publishedAt || campaign.endedAt) && <dl className={`${styles.card} ${styles.facts}`}><div><dt>게시 시각</dt><dd>{formatTime(campaign.publishedAt)}</dd></div><div><dt>종료 시각</dt><dd>{formatTime(campaign.endedAt)}</dd></div></dl>}
-      <p className={styles.help}>{MANUAL_NOTICE}</p>
+      </details>}
     </section>
     <HistoryPanel campaign={campaign} />
   </div>;
@@ -184,7 +187,7 @@ function Feedback() {
 function actorName(actor: string) { return actor === "seller-demo" ? "사장님" : actor; }
 function HistoryPanel({ campaign }: { campaign: Campaign }) {
   return <aside className={styles.card} aria-label="상태 기록"><div className={styles.cardTitle}><h2>상태 기록</h2><span className={styles.help}>{campaign.history.length}건</span></div>
-    {campaign.history.length ? <ol className={styles.timeline}>{[...campaign.history].reverse().map((entry, index) => <li key={`${entry.at}-${index}`}><i /><div><h3>{entry.from} → {entry.to}</h3><p><time dateTime={entry.at}>{formatTime(entry.at)}</time> · {actorName(entry.actor)}</p>{entry.reason && <blockquote>{entry.reason}</blockquote>}</div></li>)}</ol> : <p className={styles.help}>아직 상태 변경 기록이 없습니다.</p>}
+    {campaign.history.length ? <ol className={styles.timeline}>{[...campaign.history].reverse().map((entry, index) => <li key={`${entry.at}-${index}`} data-latest={index === 0}><i /><div><h3>{entry.from} → {entry.to}{index === 0 && <span className={styles.latest}>최근</span>}</h3><p><time dateTime={entry.at}>{formatTime(entry.at)}</time>, {actorName(entry.actor)}</p>{entry.reason && <blockquote>{entry.reason}</blockquote>}</div></li>)}</ol> : <p className={styles.help}>아직 상태 변경 기록이 없습니다.</p>}
     <p className={styles.historyNote}>직접 기록한 시각 기준이에요. 실제 플랫폼의 게시·종료 시각과 다를 수 있습니다. 모든 시각은 한국 시간(KST)입니다.</p>
   </aside>;
 }

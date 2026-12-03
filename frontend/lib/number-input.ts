@@ -19,3 +19,13 @@ export function numberFormatError(value: string): string | null {
   if (!text.includes(",") || GROUPED.test(text)) return null;
   return "쉼표는 세 자리마다 넣어 주세요. 예: 50,000";
 }
+
+/** 칸에서 벗어날 때 세 자리마다 쉼표를 넣어 보여 준다(50000 → 50,000). 형식이 틀리면 그대로 둬서 오류 안내를 보게 한다. */
+export function formatNumberInput(value: string): string {
+  const parsed = parseNumberInput(value);
+  if (parsed === null) return value;
+  const [whole, fraction] = value.trim().replace(/,/g, "").split(".");
+  // 큰 수도 자릿수를 잃지 않게 숫자로 바꾸지 않고 글자 그대로 쉼표를 넣는다.
+  const grouped = whole.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return grouped + (fraction !== undefined ? `.${fraction}` : "");
+}

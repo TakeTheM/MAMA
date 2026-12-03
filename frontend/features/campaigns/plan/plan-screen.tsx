@@ -6,13 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/ui/app-shell";
 import { Icon } from "@/components/ui/icon";
 import ui from "@/components/ui/ui.module.css";
+import { formatNumberInput } from "@/lib/number-input";
 import { CHANNELS, type Channel, campaignPath } from "@/lib/campaign-status";
 import { asApiError, useCampaign, useCampaignApi } from "../api-context";
 import { type ApiError, type Campaign, type CampaignSummary, CATEGORIES, GOALS, type PlanField, type PlanInput } from "../model";
-import { Feedback, Heading, LoadGate, WrongStage } from "../shared";
+import { Feedback, Heading, LoadGate, PastStageNote, PlanFacts, WrongStage, isPastStep } from "../shared";
 import styles from "./plan.module.css";
 
-const EMPTY: PlanInput = { productName: "", productDescription: "", price: "", category: "식품", goal: "구매 늘리기", channels: [], budgetAmount: "", budgetDays: "" };
+const EMPTY: PlanInput = { productName: "", productDescription: "", price: "", category: "", goal: "", channels: [], budgetAmount: "", budgetDays: "" };
 
 /** 02 새 캠페인 · 기획중 (US-01) */
 export function NewCampaignScreen() {
@@ -20,7 +21,7 @@ export function NewCampaignScreen() {
     <div className={ui.pageHead}><div>
       <p className={ui.breadcrumb}><Link href="/">캠페인</Link><span aria-hidden="true">›</span><span>새 캠페인</span></p>
       <h1>어떤 광고를 만들까요?</h1>
-      <p className={ui.lead}>4가지만 채우면 채널별 캡션과 해시태그 초안을 만들어 드려요.</p>
+      <p className={ui.lead}>상품·목표·채널·예산 네 단계를 채우면 채널별 캡션과 해시태그 초안을 만들어 드려요.</p>
     </div></div>
     <PlanForm campaignId={null} initial={EMPTY} />
   </AppShell>;
@@ -34,8 +35,10 @@ export function PlanScreen({ campaignId }: { campaignId: string }) {
       <Heading campaign={campaign} pending={session.pending} onCancel={() => session.run((api) => api.cancel(campaign.id), "캠페인을 취소했어요.")} />
       {campaign.allowedActions.includes("generate-draft")
         ? <PlanForm key={campaign.id} campaignId={campaign.id} initial={campaign.plan} />
-        : <><WrongStage campaign={campaign}>이미 초안을 만든 캠페인이에요. <Link className={ui.textLink} href={campaignPath(campaign.id, campaign.status)}>지금 단계 화면으로 가기</Link></WrongStage>
-          <Feedback pending={session.pending} error={session.error} notice={session.notice} /></>}
+        : isPastStep(campaign, 0) || campaign.status === "취소"
+          ? <><PastStageNote campaign={campaign} /><PlanFacts campaign={campaign} /></>
+          : <><WrongStage campaign={campaign}>이미 초안을 만든 캠페인이에요. <Link className={ui.textLink} href={campaignPath(campaign.id, campaign.status)}>지금 단계 화면으로 가기</Link></WrongStage>
+            <Feedback pending={session.pending} error={session.error} notice={session.notice} /></>}
     </>}</LoadGate>
   </AppShell>;
 }
@@ -96,19 +99,20 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
           </Field>
           <div className={ui.inputGrid}>
             <Field id="price" label="가격" error={fieldError("price")}>
-              <Unit unit="원"><input id="price" type="text" inputMode="numeric" value={values.price} placeholder="예: 12900" onChange={(event) => set("price", event.target.value)} {...invalid("price", fieldError("price"))} /></Unit>
+              <Unit unit="원"><input id="price" type="text" inputMode="numeric" value={values.price} placeholder="예: 12,900" onChange={(event) => set("price", event.target.value)} onBlur={() => set("price", formatNumberInput(values.price))} {...invalid("price", fieldError("price"))} /></Unit>
             </Field>
-            <Field id="category" label="카테고리">
-              <select id="category" value={values.category} onChange={(event) => set("category", event.target.value as PlanInput["category"])}>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select>
+            <Field id="category" label="카테고리" optional>
+              <select id="category" value={values.category} onChange={(event) => set("category", event.target.value as PlanInput["category"])}><option value="">선택 안 함</option>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select>
             </Field>
           </div>
         </section>
 
         <section className={ui.card} aria-labelledby="goal-title">
           <h2 id="goal-title" className={ui.sectionTitle}><span className={ui.stepNo}>2</span>광고 목표 <small>1개만</small></h2>
-          <fieldset className={ui.chips}><legend>광고 목표</legend>
+          <fieldset className={ui.chips} aria-describedby={fieldError("goal") ? "goal-error" : undefined}><legend>광고 목표</legend>
             {GOALS.map((goal) => <label key={goal} className={ui.chip}><input type="radio" name="goal" value={goal} checked={values.goal === goal} onChange={() => set("goal", goal)} />{values.goal === goal && <Icon name="check" size={16} />}{goal}</label>)}
           </fieldset>
+          {fieldError("goal") && <ErrorText id="goal-error">{values.goal ? fieldError("goal") : "목표를 하나 골라 주세요"}</ErrorText>}
         </section>
 
         <section className={ui.card} aria-labelledby="channel-title">
@@ -123,7 +127,7 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
           <h2 id="budget-title" className={ui.sectionTitle}><span className={ui.stepNo}>4</span>예산</h2>
           <div className={ui.inputGrid}>
             <Field id="budgetAmount" label="금액" error={fieldError("budgetAmount")}>
-              <Unit unit="원"><input id="budgetAmount" type="text" inputMode="numeric" value={values.budgetAmount} placeholder="예: 50000" onChange={(event) => set("budgetAmount", event.target.value)} {...invalid("budgetAmount", fieldError("budgetAmount"))} /></Unit>
+              <Unit unit="원"><input id="budgetAmount" type="text" inputMode="numeric" value={values.budgetAmount} placeholder="예: 50,000" onChange={(event) => set("budgetAmount", event.target.value)} onBlur={() => set("budgetAmount", formatNumberInput(values.budgetAmount))} {...invalid("budgetAmount", fieldError("budgetAmount"))} /></Unit>
             </Field>
             <Field id="budgetDays" label="기간" error={fieldError("budgetDays")}>
               <Unit unit="일"><input id="budgetDays" type="text" inputMode="numeric" value={values.budgetDays} placeholder="예: 7" onChange={(event) => set("budgetDays", event.target.value)} {...invalid("budgetDays", fieldError("budgetDays"))} /></Unit>
@@ -134,7 +138,7 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
 
       <div className={ui.actions}>
         <button className={ui.secondary} type="button" disabled={pending !== null} onClick={() => void submit("save")}>{pending === "save" ? "저장 중…" : "임시 저장"}</button>
-        <button className={ui.primary} type="submit" disabled={pending !== null}><Icon name="sparkle" size={18} />{pending === "draft" ? "초안을 만들고 있어요…" : "초안 만들기"}</button>
+        <button className={ui.primary} type="submit" disabled={pending !== null}>{pending === "draft" ? "초안을 만들고 있어요…" : "초안 만들기"}</button>
       </div>
       <Feedback pending={false} error={error} notice={notice} />
       {pending === "draft" && <p role="status" className={ui.help}>AI가 채널별 캡션과 해시태그를 쓰고 있어요. 잠시만 기다려 주세요.</p>}
@@ -145,7 +149,7 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
         <h2 className={styles.asideTitle}>참고할 지난 캠페인</h2>
         <p className={ui.help}>성과 평가가 끝난 가장 최근 캠페인의 문구와 성과를 초안에 반영해요.</p>
         {reference
-          ? <div className={styles.reference}><strong>{reference.name}</strong><span>성과 평가 완료 · ROAS {reference.roas === null ? "계산할 수 없음" : `${reference.roas}%`}</span></div>
+          ? <div className={styles.reference}><strong>{reference.name}</strong><span>성과 평가 완료, ROAS {reference.roas === null ? "계산할 수 없음" : `${reference.roas}%`}</span></div>
           : <p className={ui.help}>아직 성과 평가를 마친 캠페인이 없어요. 참고 없이 초안을 만들어요.</p>}
       </section>
       <section className={ui.muted}>
@@ -159,8 +163,8 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
 function invalid(field: PlanField, message?: string) {
   return message ? { "aria-invalid": true as const, "aria-describedby": `${field}-error` } : {};
 }
-function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
-  return <div><label htmlFor={id}>{label}</label>{children}{error && <ErrorText id={`${id}-error`}>{error}</ErrorText>}</div>;
+function Field({ id, label, error, optional, children }: { id: string; label: string; error?: string; optional?: boolean; children: ReactNode }) {
+  return <div><label htmlFor={id}>{label}{optional && <span className={ui.optional}> (선택)</span>}</label>{children}{error && <ErrorText id={`${id}-error`}>{error}</ErrorText>}</div>;
 }
 function ErrorText({ id, children }: { id: string; children: ReactNode }) {
   return <p id={id} className={ui.fieldError}><Icon name="alert" size={16} />{children}</p>;
