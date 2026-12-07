@@ -87,6 +87,19 @@ test("새 캠페인 초안: 만든 뒤 초안을 요청하고, 초안이 실패�
   expect(JSON.parse(calls[0].init.body as string)).toMatchObject({ product_name: "수제 그래놀라", product_price: 12900, channels: ["instagram"], initial_budget_amount: 70000, initial_budget_days: 7, content: "국산 귀리" });
 });
 
+test("기존 기획에서 카테고리와 목표를 해제하면 저장 후에도 비어 있다", async () => {
+  const original = campaignOut({ status: "기획중", review: null });
+  const saved = { ...original, product_category: null, goal: null };
+  stub((url) => url.endsWith("/history") ? json(200, []) : json(200, saved));
+  const api = createHttpCampaignApi();
+
+  const result = await api.savePlan("7", { ...toCampaign(original).plan, category: "", goal: "" });
+
+  expect(calls[0].init.method).toBe("PATCH");
+  expect(JSON.parse(calls[0].init.body as string)).toMatchObject({ product_category: null, goal: null });
+  expect(result.plan).toMatchObject({ category: "", goal: "" });
+});
+
 test("422 검사 오류를 입력칸 이름과 한국어 문구로 바꾼다", async () => {
   stub(() => json(422, { detail: [
     { loc: ["body", "initial_budget_days"], msg: "Input should be greater than 0", type: "greater_than", input: 0, ctx: { gt: 0 } },

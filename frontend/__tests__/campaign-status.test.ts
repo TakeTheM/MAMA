@@ -25,6 +25,6 @@ test("배지 색은 해야 할 일로 나눈다", () => {
 test("ROAS 100% 미만이면 손해, 이상이면 이익으로 알리고 배수도 함께 보여 준다", () => {
   expect(roasVerdict(320)).toMatchObject({ tone: "good", ratio: "3.2배" });
   expect(roasVerdict(45)).toMatchObject({ tone: "bad", ratio: "0.5배" });
-  expect(roasVerdict(100).tone).toBe("good");
+  expect(roasVerdict(100)).toEqual({ tone: "none", ratio: "1배", text: "광고비와 매출이 같아요" });
   expect(roasVerdict(null).tone).toBe("none");
 });

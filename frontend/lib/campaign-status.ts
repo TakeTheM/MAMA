@@ -108,11 +108,12 @@ export function formatShortTime(value: string) {
 
 export const money = (amount: number) => `${amount.toLocaleString("ko-KR")}원`;
 
-/** ROAS(%)를 사장님이 읽기 쉬운 말로: 100% 이상이면 광고비보다 매출이 많다 */
+/** ROAS(%)를 광고비와 매출의 비교로 표시한다. */
 export function roasVerdict(roas: number | null): { tone: "good" | "bad" | "none"; ratio: string; text: string } {
   if (roas === null) return { tone: "none", ratio: "", text: "광고비가 0원이라 계산할 수 없어요" };
   const ratio = `${(roas / 100).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}배`;
-  return roas >= 100
+  if (roas === 100) return { tone: "none", ratio, text: "광고비와 매출이 같아요" };
+  return roas > 100
     ? { tone: "good", ratio, text: "광고비보다 매출이 많아요" }
     : { tone: "bad", ratio, text: "광고비보다 매출이 적어요" };
 }

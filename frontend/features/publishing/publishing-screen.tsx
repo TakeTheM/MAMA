@@ -54,6 +54,7 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
   const { error, pending, mutate } = usePublishingSession();
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [submitted, setSubmitted] = useState(false);
   const [amount, setAmount] = useState(formatNumberInput(String(campaign.initialBudget.amount)));
   const [days, setDays] = useState(String(campaign.initialBudget.days));
   const [now, setNow] = useState(() => Date.now());
@@ -62,30 +63,33 @@ function ScheduleForm({ campaign }: { campaign: Campaign }) {
     return () => clearInterval(timer);
   }, []);
   let iso = "";
-  try { if (date && time) iso = fromSeoulInput(`${date}T${time}`); } catch { /* Invalid dates are validated by the adapter. */ }
+  try { if (date && time) iso = fromSeoulInput(`${date}T${time}`); } catch { /* 입력 오류는 제출 시 날짜·시각 입력에 표시한다. */ }
+  const missingTime = submitted && !iso;
   const difference = Date.parse(iso) - now;
   const nearReview = difference >= 0 && difference < 24 * 3600000;
   // 지난 시각은 저장 전에 바로 알려 준다(서버도 다시 확인한다).
   const past = Boolean(iso) && difference < 0;
   // 쉼표 위치가 틀린 금액·기간(50,00 / 1,5)은 다른 숫자로 저장되지 않게 저장 전에 막는다.
   const formatError = { amount: numberFormatError(amount), days: numberFormatError(days) };
-  const invalid = (field: string) => error?.field === field || (field === "scheduledAt" && past) || Boolean(formatError[field as keyof typeof formatError]);
+  const invalid = (field: string) => error?.field === field || (field === "scheduledAt" && (past || missingTime)) || Boolean(formatError[field as keyof typeof formatError]);
   const describe = (field: "amount" | "days") => [formatError[field] ? `${field}-format` : "", error?.field === field ? "action-error" : ""].filter(Boolean).join(" ") || undefined;
   const blocked = past || Boolean(formatError.amount || formatError.days);
   const toNumber = (value: string) => parseNumberInput(value) ?? NaN;
   return <form noValidate className={styles.stack} onSubmit={async (event) => {
     event.preventDefault();
-    if (blocked) return;
+    setSubmitted(true);
+    if (!iso || blocked) return;
     const success = await mutate({ action: "schedule", schedule: { scheduledAt: iso, amount: toNumber(amount), days: toNumber(days) } });
     if (success) router.push(recordsPath(campaign.id));
   }}>
     <section className={styles.card} aria-labelledby="when-title"><h2 id="when-title">언제 올릴까요?</h2>
       <fieldset disabled={pending} className={styles.inputGrid}>
-        <div><label htmlFor="scheduled-date">게시 예정일</label><input id="scheduled-date" type="date" min={seoulToday(now)} value={date} onChange={(event) => setDate(event.target.value)} aria-invalid={invalid("scheduledAt")} aria-describedby={`time-help${past ? " past-error" : ""}${error?.field === "scheduledAt" ? " action-error" : ""}`} required /></div>
-        <div><label htmlFor="scheduled-time">시각</label><input id="scheduled-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={invalid("scheduledAt")} aria-describedby={`time-help${past ? " past-error" : ""}${error?.field === "scheduledAt" ? " action-error" : ""}`} required /></div>
+        <div><label htmlFor="scheduled-date">게시 예정일</label><input id="scheduled-date" type="date" min={seoulToday(now)} value={date} onChange={(event) => setDate(event.target.value)} aria-invalid={invalid("scheduledAt")} aria-describedby={`time-help${past ? " past-error" : ""}${missingTime ? " schedule-time-error" : ""}${error?.field === "scheduledAt" ? " action-error" : ""}`} required /></div>
+        <div><label htmlFor="scheduled-time">시각</label><input id="scheduled-time" type="time" value={time} onChange={(event) => setTime(event.target.value)} aria-invalid={invalid("scheduledAt")} aria-describedby={`time-help${past ? " past-error" : ""}${missingTime ? " schedule-time-error" : ""}${error?.field === "scheduledAt" ? " action-error" : ""}`} required /></div>
       </fieldset>
       <p id="time-help" className={styles.help}>{iso && !past ? <><b className={styles.chosen}>{formatTime(iso)}</b>에 올릴 예정이에요. </> : null}한국 시간(KST) 기준이고, 모든 채널에 같은 시각을 적용해요.</p>
       {past && <p id="past-error" className={ui.fieldError}><Icon name="alert" size={16} />이미 지난 시각이에요. 지금 이후로 골라 주세요.</p>}
+      {missingTime && <p id="schedule-time-error" className={ui.fieldError} role="alert">게시 예정일과 시각을 입력해 주세요.</p>}
       {nearReview && <ReviewWarning />}
     </section>
     <section className={styles.card} aria-labelledby="budget-title"><div className={styles.cardTitle}><h2 id="budget-title">예산</h2><p className={styles.help}>기획할 때 넣은 예산을 불러왔어요</p></div>

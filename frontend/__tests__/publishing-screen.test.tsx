@@ -72,14 +72,17 @@ test("저장 실패 시 입력 보존·재시도·중복 제출 방지", async (
 });
 
 test("날짜와 시각을 모두 요구하고 오류를 입력에 연결한다", async () => {
-  render(<Harness adapter={createMockAdapter({ delay: 0 })} />);
+  const adapter = createMockAdapter({ delay: 0 });
+  const mutate = vi.spyOn(adapter, "mutate");
+  render(<Harness adapter={adapter} />);
   await screen.findByLabelText("금액");
   fireEvent.click(screen.getByRole("button", { name: "게시 예약" }));
   expect(await screen.findByRole("alert")).toBeDefined();
   for (const label of ["게시 예정일", "시각"]) {
     expect(screen.getByLabelText(label).getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByLabelText(label).getAttribute("aria-describedby")).toContain("action-error");
+    expect(screen.getByLabelText(label).getAttribute("aria-describedby")).toContain("schedule-time-error");
   }
+  expect(mutate).not.toHaveBeenCalled();
   expect(push).not.toHaveBeenCalled();
 });
 

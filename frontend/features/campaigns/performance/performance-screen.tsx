@@ -69,12 +69,12 @@ function PerformanceBody({ campaign, session }: { campaign: Campaign; session: S
 
     <section aria-label="결과" className={ui.stack}>
       <div className={styles.metrics}>
-        {/* 100% 이상(광고비보다 매출이 많음)이면 초록, 미만이면 빨강. 같은 값을 '배'로도 보여 줘서 AI 요약의 표현과 맞춘다. */}
+        {/* 100% 초과는 초록, 미만은 빨강. 같은 값을 '배'로도 보여 줘서 AI 요약의 표현과 맞춘다. */}
         <div className={styles.roas} data-tone={verdict?.tone ?? "none"}>
           <div><span>ROAS <small>매출 ÷ 광고비</small></span><strong>{!p ? "—" : p.roas === null ? "계산할 수 없음" : `${p.roas.toLocaleString("ko-KR")}%`}{verdict?.ratio && <small> ({verdict.ratio})</small>}</strong>
             {verdict && <em>{verdict.tone !== "none" && <Icon name={verdict.tone === "good" ? "check" : "alert"} size={16} />}{verdict.text}</em>}</div>
-          {/* 서버가 계산한 ROAS를 0~200% 막대로 그린다. 가운데 눈금이 손익분기(100%). 값은 위 글자로 이미 읽히므로 화면 낭독기에서는 숨긴다. */}
-          {p?.roas != null && <div className={styles.bar} aria-hidden="true"><span style={{ width: `${Math.min(p.roas, 200) / 2}%` }} /><i /><small>손익분기 100%</small></div>}
+          {/* 서버가 계산한 ROAS를 0~200% 막대로 그린다. 가운데 눈금은 광고비와 매출이 같은 100%. 값은 위 글자로 이미 읽히므로 화면 낭독기에서는 숨긴다. */}
+          {p?.roas != null && <div className={styles.bar} aria-hidden="true"><span style={{ width: `${Math.min(p.roas, 200) / 2}%` }} /><i /><small>광고비 = 매출 (100%)</small></div>}
           <span className={styles.system}>시스템 계산</span>
         </div>
         {(["impressions", "clicks", "conversions"] as const).map((key) => <div key={key} className={styles.metric}><span>{FIELDS.find((field) => field.key === key)?.label}</span><strong>{p ? p[key].toLocaleString("ko-KR") : "—"}</strong></div>)}

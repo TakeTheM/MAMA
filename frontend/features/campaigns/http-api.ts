@@ -74,7 +74,7 @@ const nonBlank = (value: string) => (value.trim() ? value : undefined);
 function planBody(plan: PlanInput, creating: boolean) {
   const body: Record<string, unknown> = {
     product_name: nonBlank(plan.productName), product_description: nonBlank(plan.productDescription),
-    product_category: plan.category || undefined, product_price: toNumber(plan.price) ?? undefined, goal: plan.goal || undefined,
+    product_category: plan.category || null, product_price: toNumber(plan.price) ?? undefined, goal: plan.goal || null,
     channels: plan.channels.map((channel) => TO_API[channel]),
     initial_budget_amount: toNumber(plan.budgetAmount) ?? (creating ? null : undefined),
     initial_budget_days: toNumber(plan.budgetDays) ?? (creating ? null : undefined),
