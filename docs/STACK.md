@@ -10,7 +10,7 @@
 
 | 구분 | 현재 기준 | 근거 |
 | --- | --- | --- |
-| 프론트 | Next.js 16·React·TypeScript, CSS Modules·Tailwind 설정 | `frontend/package.json`, `frontend/next.config.ts` |
+| 프론트 | Next.js 16·React·TypeScript, TanStack Query(서버 상태), CSS Modules·Tailwind 설정 | `frontend/package.json`, `frontend/next.config.ts` |
 | 프록시 | 브라우저 `/api/*` → Next.js rewrites → `BACKEND_URL`의 FastAPI | `frontend/next.config.ts` |
 | 백엔드 | Python 3.13·uv·FastAPI, SQLAlchemy 동기 Session·Alembic | `backend/pyproject.toml` |
 | DB | `DATABASE_URL`로 PostgreSQL/Supabase(psycopg) 연결. MySQL은 호환용 | `backend/app/database.py`, `backend/README.md` |

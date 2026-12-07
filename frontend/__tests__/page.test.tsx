@@ -1,4 +1,4 @@
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { CampaignApiProvider } from "../features/campaigns/api-context";
@@ -26,6 +26,25 @@ test("목록을 못 불러오면 다시 시도할 수 있다", async () => {
   render(<CampaignApiProvider api={createMockCampaignApi({ delay: 0, failNext: "load" })}><CampaignListScreen /></CampaignApiProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
   expect(await screen.findByRole("table")).toBeDefined();
+});
+
+test("오프라인에서는 연결 안내를 보여 주고 재연결하면 목록을 읽는다", async () => {
+  onlineManager.setOnline(false);
+  try {
+    const api = createMockCampaignApi({ delay: 0 });
+    const list = vi.spyOn(api, "listCampaigns");
+    render(<CampaignApiProvider api={api}><CampaignListScreen /></CampaignApiProvider>);
+    expect(await screen.findByText("인터넷 연결을 확인해 주세요.")).toBeDefined();
+    expect(screen.getByRole("button", { name: "다시 시도" })).toBeDefined();
+    expect(list).not.toHaveBeenCalled();
+
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByRole("table")).toBeDefined();
+    expect(list).toHaveBeenCalledOnce();
+  } finally {
+    cleanup();
+    onlineManager.setOnline(true);
+  }
 });
 
 test("성과 기록은 끝난 광고만 ROAS와 함께 보여 준다", async () => {

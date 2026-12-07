@@ -78,7 +78,8 @@ function SessionProvider({ campaignId, scenario, adapter, children }: {
   }
 
   const queryError = query.error ? asError(query.error) : null;
-  const loadError = queryError && (
+  const offline = !query.data && query.fetchStatus === "paused";
+  const loadError = offline ? new PublishingError("network", "인터넷 연결을 확인해 주세요.") : queryError && (
     ["unauthorized", "forbidden", "not_found"].includes(queryError.code) || (!query.data && !query.isFetching)
   ) ? queryError : null;
   return <SessionContext.Provider value={{

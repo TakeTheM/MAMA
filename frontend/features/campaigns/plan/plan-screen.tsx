@@ -13,7 +13,7 @@ import { formatNumberInput } from "@/lib/number-input";
 import { CHANNELS, type Channel, campaignPath } from "@/lib/campaign-status";
 import { asApiError, useCampaign, useCampaignApi } from "../api-context";
 import { CATEGORIES, GOALS, type PlanField, type PlanInput } from "../model";
-import { Feedback, Heading, LoadGate, PastStageNote, PlanFacts, WrongStage, isPastStep } from "../shared";
+import { EditConflictNotice, Feedback, Heading, LoadGate, PastStageNote, PlanFacts, WrongStage, isPastStep } from "../shared";
 import styles from "./plan.module.css";
 
 const EMPTY: PlanInput = { productName: "", productDescription: "", price: "", category: "", goal: "", channels: [], budgetAmount: "", budgetDays: "" };
@@ -49,7 +49,7 @@ export function PlanScreen({ campaignId }: { campaignId: string }) {
 function PlanForm({ campaignId, initial }: { campaignId: string | null; initial: PlanInput }) {
   const api = useCampaignApi();
   const router = useRouter();
-  const [values, setValues] = useEditableData(initial);
+  const [values, setValues, hasConflict] = useEditableData(initial);
   const [notice, setNotice] = useState("");
   // 첫 임시 저장으로 만든 캠페인 id. 다음 저장·초안 만들기는 이 캠페인에 한다(중복 생성 방지).
   const [savedId, setSavedId] = useState<string | null>(campaignId);
@@ -59,6 +59,7 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
   const { data: reference = null } = useQuery({
     queryKey: campaignKeys.reference,
     queryFn: () => api.getLatestEvaluated(),
+    refetchInterval: false,
   });
   const change = useMutation({
     mutationKey: campaignKeys.change(savedId),
@@ -157,6 +158,7 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
         <button className={ui.secondary} type="button" disabled={pending !== null} onClick={() => void submit("save")}>{pending === "save" ? "저장 중…" : "임시 저장"}</button>
         <button className={ui.primary} type="submit" disabled={pending !== null}>{pending === "draft" ? "초안을 만들고 있어요…" : "초안 만들기"}</button>
       </div>
+      <EditConflictNotice visible={hasConflict} />
       <Feedback pending={false} error={error} notice={notice} />
       {pending === "draft" && <p role="status" className={ui.help}>AI가 채널별 캡션과 해시태그를 쓰고 있어요. 잠시만 기다려 주세요.</p>}
     </form>

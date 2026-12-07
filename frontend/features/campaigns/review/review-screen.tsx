@@ -12,7 +12,7 @@ import { useEditableData } from "@/lib/use-editable-data";
 import { type Channel, campaignPath } from "@/lib/campaign-status";
 import { useCampaign } from "../api-context";
 import type { Campaign, ChannelCopy, RiskFinding } from "../model";
-import { CopiesView, Feedback, Heading, LoadGate, PastStageNote, WrongStage, isPastStep } from "../shared";
+import { CopiesView, EditConflictNotice, Feedback, Heading, LoadGate, PastStageNote, WrongStage, isPastStep } from "../shared";
 import styles from "./review.module.css";
 
 /** 04 검수 결과 · 수정 요청 (US-03). 위험 표현은 경고로 보여 주고, 승인은 사장님이 정한다. */
@@ -62,14 +62,16 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
   const router = useRouter();
   const channels = campaign.plan.channels;
   // 고친 문구는 '다시 검수 요청'과 함께 보낸다(백엔드는 검수 대기에서 문구를 따로 저장하지 않는다).
-  const [base, setBase] = useState(campaign.updatedAt);
-  const [drafts, setDrafts] = useEditableData(campaign.drafts);
-  const [applied, setApplied] = useState<string[]>([]);
+  const [drafts, setDrafts, hasConflict] = useEditableData(campaign.drafts);
+  const [applied, setApplied] = useState<RiskFinding[]>([]);
   const [localError, setLocalError] = useState("");
-  if (base !== campaign.updatedAt) {
-    setBase(campaign.updatedAt); setApplied([]); setLocalError("");
-  }
-  const allFindings = campaign.findings.map((finding) => ({ ...finding, applied: finding.applied || applied.includes(finding.id) }));
+  const allFindings = campaign.findings.map((finding) => ({
+    ...finding,
+    applied: finding.applied || (
+      JSON.stringify(drafts[finding.channel]) !== JSON.stringify(campaign.drafts[finding.channel]) &&
+      applied.some((local) => local.id === finding.id && local.quote === finding.quote && local.replacement === finding.replacement)
+    ),
+  }));
   const open = allFindings.filter((finding) => !finding.applied);
   const [active, setActive] = useState<Channel>(() => open[0]?.channel ?? channels[0]);
   const [editing, setEditing] = useState(false);
@@ -91,6 +93,8 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
     const next = await session.run((api) => api.requestReview(campaign.id, changed ? drafts : undefined));
     setReviewing(false);
     if (!next) return;
+    setApplied([]);
+    setLocalError("");
     setEditing(false);
     setActive(next.findings[0]?.channel ?? active);
   }
@@ -99,7 +103,7 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
     if (!next) { setLocalError("문구가 바뀌어서 이 제안을 넣을 수 없어요. 직접 고친 뒤 다시 검수를 요청해 주세요."); return; }
     setLocalError("");
     setDrafts({ ...drafts, [finding.channel]: next });
-    setApplied([...applied, finding.id]);
+    setApplied([...applied, finding]);
   }
   function onTabKey(event: KeyboardEvent<HTMLButtonElement>) {
     const move = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
@@ -113,6 +117,7 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
   return <>
     <UnsavedGuard when={changed} message="적용하거나 직접 고친 문구가 사라져요. 남기려면 ‘돌아가기’를 누르고 ‘다시 검수 요청’을 눌러 주세요." />
     {/* 안내 띠는 서버 검수 결과만 보여 준다. 제안을 적용할 때마다 띠가 바뀌면 화면이 새로 불러와진 것처럼 보여서, 고친 상태는 아래 승인 줄에서만 알린다. */}
+    <EditConflictNotice visible={hasConflict} />
     <ResultBanner campaign={campaign} openCount={campaign.findings.filter((finding) => !finding.applied).length} />
     {/* 휴대폰에서는 문구 → 경고 설명 → 승인 버튼 순서로 쌓인다(경고를 읽기 전에 승인 버튼부터 나오지 않게). */}
     <div className={styles.layout}>

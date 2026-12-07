@@ -6,13 +6,24 @@ import { useState } from "react";
 export function useEditableData<T extends object>(data: T) {
   const [base, setBase] = useState(data);
   const [values, setValues] = useState(data);
+  const [conflicts, setConflicts] = useState<(keyof T)[]>([]);
   if (base !== data) {
     const next = { ...data };
+    const changedElsewhere: (keyof T)[] = [];
     for (const key of Object.keys(values) as (keyof T)[]) {
-      if (JSON.stringify(values[key]) !== JSON.stringify(base[key])) next[key] = values[key];
+      if (sameValue(values[key], base[key])) continue;
+      next[key] = values[key];
+      if (!sameValue(values[key], data[key]) && (conflicts.includes(key) || !sameValue(base[key], data[key]))) {
+        changedElsewhere.push(key);
+      }
     }
     setBase(data);
     setValues(next);
+    setConflicts(changedElsewhere);
   }
-  return [values, setValues] as const;
+  return [values, setValues, conflicts.some((key) => !sameValue(values[key], data[key]))] as const;
+}
+
+function sameValue(left: unknown, right: unknown) {
+  return JSON.stringify(left) === JSON.stringify(right);
 }

@@ -26,6 +26,10 @@ export function Heading({ campaign, pending, onCancel }: { campaign: Campaign; p
   />;
 }
 
+export function EditConflictNotice({ visible }: { visible: boolean }) {
+  return visible && <p role="status" className={ui.dashed}>다른 탭에서 수정한 내용이 있어요. 지금 입력한 내용을 저장하면 해당 변경을 덮어쓸 수 있어요.</p>;
+}
+
 export function Feedback({ pending, error, notice, id = "action-error" }: { pending: boolean; error: ApiError | null; notice: string; id?: string }) {
   return <div className={ui.feedback}>
     {pending && <p role="status">요청을 처리하고 있습니다…</p>}

@@ -13,7 +13,7 @@ import { type Channel, campaignPath } from "@/lib/campaign-status";
 import { useCampaign } from "../api-context";
 import { LENGTH_RULE, channelLength } from "../channel-length";
 import { type Campaign, type ChannelCopy, CHANNEL_LIMITS } from "../model";
-import { CopiesView, Feedback, Heading, LoadGate, PastStageNote, WrongStage, isPastStep } from "../shared";
+import { CopiesView, EditConflictNotice, Feedback, Heading, LoadGate, PastStageNote, WrongStage, isPastStep } from "../shared";
 import styles from "./draft.module.css";
 
 /** 03 초안 확인·수정 (US-01, US-02) */
@@ -40,7 +40,7 @@ function DraftEditor({ campaign, session }: { campaign: Campaign; session: Sessi
   const router = useRouter();
   const channels = campaign.plan.channels;
   const [active, setActive] = useState<Channel>(channels[0]);
-  const [drafts, setDrafts] = useEditableData(campaign.drafts);
+  const [drafts, setDrafts, hasConflict] = useEditableData(campaign.drafts);
   const [newTag, setNewTag] = useState("");
   // 고친 채널을 다시 만들면 고친 내용이 사라지므로 그때만 한 번 더 묻는다.
   const [confirmRegenerate, setConfirmRegenerate] = useState<Channel | null>(null);
@@ -132,6 +132,7 @@ function DraftEditor({ campaign, session }: { campaign: Campaign; session: Sessi
         {reviewing
           ? <p role="status" className={ui.help}>AI가 위험 표현을 검수하고 있어요. 끝나면 검수 결과 화면으로 넘어가요.</p>
           : <p className={ui.help}>검수 요청은 자동으로 되지 않아요. 문구를 확인한 뒤 직접 눌러 주세요.</p>}
+        <EditConflictNotice visible={hasConflict} />
         <Feedback pending={session.pending} error={session.error} notice={session.notice} />
       </div>
     </section>

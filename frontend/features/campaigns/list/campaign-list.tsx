@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
 import { type CampaignStatus, campaignPath, formatShortTime } from "@/lib/campaign-status";
 import { asApiError, useCampaignApi } from "../api-context";
-import type { ApiError, CampaignSummary } from "../model";
+import { ApiError, type CampaignSummary } from "../model";
 import styles from "./list.module.css";
 
 const GROUPS = {
@@ -61,10 +61,14 @@ function nextStep(campaign: CampaignSummary): { text: string; urgent?: boolean }
   }
 }
 
-function useCampaignList() {
+function useCampaignList(includePerformance = false) {
   const api = useCampaignApi();
-  const query = useQuery({ queryKey: campaignKeys.summaries, queryFn: () => api.listCampaigns() });
-  const error = query.error ? asApiError(query.error) : null;
+  const query = useQuery({
+    queryKey: includePerformance ? campaignKeys.performanceList : campaignKeys.summaries,
+    queryFn: () => api.listCampaigns(includePerformance),
+  });
+  const offline = !query.data && query.fetchStatus === "paused";
+  const error = offline ? new ApiError("network", "인터넷 연결을 확인해 주세요.") : query.error ? asApiError(query.error) : null;
   const denied = error?.code === "unauthorized" || error?.code === "forbidden";
   return {
     items: denied ? null : query.data ?? null,
@@ -112,7 +116,7 @@ export function CampaignListScreen() {
 }
 
 export function PerformanceListScreen() {
-  const { items, error, retry } = useCampaignList();
+  const { items, error, retry } = useCampaignList(true);
   const rows = items?.filter((item) => inGroup([...GROUPS.waiting, ...GROUPS.done], item.status)) ?? [];
   return <AppShell>
     <div className={ui.pageHead}><div><h1>성과 기록</h1><p className={ui.lead}>끝난 광고의 성과 숫자를 넣고, 요약과 다음 광고 제안을 확인해요.</p></div></div>

@@ -44,6 +44,7 @@ test("탭에 돌아오면 서버 초안을 갱신하면서 입력 중인 채널 
     await waitFor(() => expect((screen.getByLabelText("캡션") as HTMLTextAreaElement).value).toBe("다른 탭에서 저장한 X 문구"));
     fireEvent.click(screen.getByRole("tab", { name: /인스타그램/ }));
     expect((screen.getByLabelText("캡션") as HTMLTextAreaElement).value).toBe("작성 중인 인스타그램 문구");
+    expect(screen.getByText(/다른 탭에서 수정한 내용이 있어요/)).toBeDefined();
   } finally {
     focusManager.setFocused(undefined);
   }

@@ -11,7 +11,7 @@ import { campaignPath, money, roasVerdict } from "@/lib/campaign-status";
 import { formatNumberInput } from "@/lib/number-input";
 import { useCampaign } from "../api-context";
 import type { Campaign, PerformanceField, PerformanceInput } from "../model";
-import { Feedback, Heading, LoadGate, WrongStage } from "../shared";
+import { EditConflictNotice, Feedback, Heading, LoadGate, WrongStage } from "../shared";
 import styles from "./performance.module.css";
 
 const FIELDS: { key: PerformanceField; label: string; unit?: string }[] = [
@@ -43,7 +43,7 @@ const fromSaved = (p: Campaign["performance"]): PerformanceInput => {
 
 function PerformanceBody({ campaign, session }: { campaign: Campaign; session: Session }) {
   const savedValues = useMemo(() => fromSaved(campaign.performance), [campaign.performance]);
-  const [values, setValues] = useEditableData(savedValues);
+  const [values, setValues, hasConflict] = useEditableData(savedValues);
   const [confirmComplete, setConfirmComplete] = useState(false);
   const editable = campaign.allowedActions.includes("submit-performance");
   const p = campaign.performance;
@@ -65,6 +65,7 @@ function PerformanceBody({ campaign, session }: { campaign: Campaign; session: S
         </div>)}
       </fieldset>
       <button className={`${ui.secondary} ${ui.block}`} type="submit" disabled={session.pending}>{session.pending ? "요약을 만들고 있어요…" : p ? "다시 요약 만들기" : "요약 만들기"}</button>
+      <EditConflictNotice visible={hasConflict} />
       <Feedback pending={false} error={session.error} notice={session.notice} />
     </form>}
 

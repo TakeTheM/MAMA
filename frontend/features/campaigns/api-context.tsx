@@ -51,6 +51,7 @@ export function useCampaign(id: string) {
     onSuccess: (next) => {
       client.setQueryData(queryKey, next);
       refreshCampaignViews(client, campaignKeys.publishing(id));
+      if (next.status === "성과 평가 완료") void client.invalidateQueries({ queryKey: campaignKeys.reference });
     },
     onError: () => {
       refreshCampaignViews(client, campaignKeys.publishing(id));
@@ -75,7 +76,8 @@ export function useCampaign(id: string) {
   }
 
   const queryError = query.error ? asApiError(query.error) : null;
-  const loadError = queryError && (
+  const offline = !query.data && query.fetchStatus === "paused";
+  const loadError = offline ? new ApiError("network", "인터넷 연결을 확인해 주세요.") : queryError && (
     ["unauthorized", "forbidden", "not_found"].includes(queryError.code) || (!query.data && !query.isFetching)
   ) ? queryError : null;
   return {
