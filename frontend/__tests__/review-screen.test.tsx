@@ -20,6 +20,10 @@ test("위험 표현은 경고로 보여 주고, 검수를 마쳤으면 승인 �
   expect(screen.getAllByRole("link", { name: /근거 자료/ })[0].getAttribute("target")).toBe("_blank");
   expect(approveButton().disabled).toBe(false);
   expect(screen.getByText("경고 2개를 확인했다면 그대로 승인할 수 있어요")).toBeDefined();
+  // 경고는 승인을 막지 않으므로 노란 경고 띠로 보여 주고, 지금 누를 버튼(승인)을 진하게 한다
+  expect(screen.getByText("위험 표현 2개를 찾았어요").closest("[role=status]")?.className).toMatch(/warnBox/);
+  expect(approveButton().className).toMatch(/primary/);
+  expect(screen.getByRole("button", { name: "다시 검수 요청" }).className).toMatch(/secondary/);
 });
 
 test("경고가 남아 있으면 한 번 더 확인받고 승인한다", async () => {

@@ -11,7 +11,7 @@ import ui from "@/components/ui/ui.module.css";
 import { type Channel, campaignPath } from "@/lib/campaign-status";
 import { useCampaign } from "../api-context";
 import type { Campaign, ChannelCopy, RiskFinding } from "../model";
-import { Feedback, Heading, LoadGate, WrongStage } from "../shared";
+import { CopiesView, Feedback, Heading, LoadGate, PastStageNote, WrongStage, isPastStep } from "../shared";
 import styles from "./review.module.css";
 
 /** 04 검수 결과 · 수정 요청 (US-03). 위험 표현은 경고로 보여 주고, 승인은 사장님이 정한다. */
@@ -22,7 +22,9 @@ export function ReviewScreen({ campaignId }: { campaignId: string }) {
       <Heading campaign={campaign} pending={session.pending} onCancel={() => session.run((api) => api.cancel(campaign.id), "캠페인을 취소했어요.")} />
       {campaign.status === "수정 요청" || campaign.status === "검수 대기"
         ? <ReviewBody key={campaign.id} campaign={campaign} session={session} />
-        : <>
+        : isPastStep(campaign, 2)
+          ? <PastReview campaign={campaign} />
+          : <>
           <WrongStage campaign={campaign}>이 캠페인은 지금 ‘{campaign.status}’ 단계예요. <Link className={ui.textLink} href={campaignPath(campaign.id, campaign.status)}>지금 단계 화면으로 가기</Link></WrongStage>
           <Feedback pending={session.pending} error={session.error} notice={session.notice} />
         </>}
@@ -127,7 +129,8 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
     <UnsavedGuard when={changed} message="적용하거나 직접 고친 문구가 사라져요. 남기려면 ‘돌아가기’를 누르고 ‘다시 검수 요청’을 눌러 주세요." />
     {/* 안내 띠는 서버 검수 결과만 보여 준다. 제안을 적용할 때마다 띠가 바뀌면 화면이 새로 불러와진 것처럼 보여서, 고친 상태는 아래 승인 줄에서만 알린다. */}
     <ResultBanner campaign={campaign} openCount={campaign.findings.filter((finding) => !finding.applied).length} />
-    <div className={`${ui.columns} ${ui.columnsWide}`}>
+    {/* 휴대폰에서는 문구 → 경고 설명 → 승인 버튼 순서로 쌓인다(경고를 읽기 전에 승인 버튼부터 나오지 않게). */}
+    <div className={styles.layout}>
       <section aria-label="검수한 문구" className={ui.stack} aria-busy={session.pending}>
         <div role="tablist" aria-label="채널" className={ui.tabs}>
           {channels.map((channel) => {
@@ -150,13 +153,21 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
             {canEdit && <div className={ui.alignRight}><button type="button" className={ui.ghost} disabled={session.pending} onClick={() => setEditing(true)}>직접 고치기</button></div>}
           </>}
         </div>
+      </section>
 
+      <aside aria-label="위험 표현 목록" className={ui.stack}>
+        {findings.length ? findings.map((finding, index) => <FindingCard key={finding.id} finding={finding} index={index + 1} disabled={session.pending || !canEdit} onApply={() => apply(finding)} />)
+          : <p className={ui.dashed}>{active} 문구에서 찾은 위험 표현이 없어요.</p>}
+      </aside>
+
+      <section aria-label="승인" className={`${ui.stack} ${styles.decisionArea}`}>
         <div className={styles.decision}>
           {changed
             ? <span id="approve-hint" className={ui.help} aria-live="polite"><strong>고친 문구로 다시 검수를 요청해 주세요</strong> 고친 내용은 아직 저장 전이에요. ‘다시 검수 요청’을 누르면 저장하고 검수해요.</span>
             : <span id="approve-hint" className={ui.help}>{approveHint(campaign, canApprove, open.length)}</span>}
-          {!confirmApprove && <button type="button" className={`${ui.secondary} ${ui.off}`} disabled={!canApprove || session.pending} aria-describedby="approve-hint" onClick={() => (open.length ? setConfirmApprove(true) : void approve())}>승인</button>}
-          {(campaign.allowedActions.includes("request-review") || changed) && <button type="button" className={ui.primary} disabled={session.pending || !campaign.allowedActions.includes("request-review")} onClick={() => { setConfirmApprove(false); void rereview(); }}>{reviewing ? "검수 중…" : "다시 검수 요청"}</button>}
+          {/* 지금 눌러야 할 버튼을 진하게: 승인할 수 있으면 '승인', 고친 문구가 있거나 검수가 안 끝났으면 '다시 검수 요청' */}
+          {(campaign.allowedActions.includes("request-review") || changed) && <button type="button" className={canApprove ? ui.secondary : ui.primary} disabled={session.pending || !campaign.allowedActions.includes("request-review")} onClick={() => { setConfirmApprove(false); void rereview(); }}>{reviewing ? "검수 중…" : "다시 검수 요청"}</button>}
+          {!confirmApprove && <button type="button" className={`${canApprove ? ui.primary : ui.secondary} ${ui.off}`} disabled={!canApprove || session.pending} aria-describedby="approve-hint" onClick={() => (open.length ? setConfirmApprove(true) : void approve())}>승인</button>}
         </div>
         {confirmApprove && <ConfirmBox id="approve" title={`경고 ${open.length}개가 남아 있어요. 이대로 승인할까요?`} confirmLabel="그대로 승인" pendingLabel="승인 중…" pending={session.pending}
           onCancel={() => setConfirmApprove(false)} onConfirm={() => void approve()}>
@@ -166,17 +177,12 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
         {localError && <p role="alert" className={ui.error}>{localError}</p>}
         <Feedback pending={session.pending} error={session.error} notice={session.notice} />
       </section>
-
-      <aside aria-label="위험 표현 목록" className={ui.stack}>
-        {findings.length ? findings.map((finding, index) => <FindingCard key={finding.id} finding={finding} index={index + 1} disabled={session.pending || !canEdit} onApply={() => apply(finding)} />)
-          : <p className={ui.dashed}>{active} 문구에서 찾은 위험 표현이 없어요.</p>}
-      </aside>
     </div>
   </>;
 }
 
 function ResultBanner({ campaign, openCount }: { campaign: Campaign; openCount: number }) {
-  if (campaign.reviewPending) return <Banner tone="alert" title="검수하고 있어요"><span>끝나면 자동으로 결과를 보여 드려요. 새로고침하지 않아도 돼요.</span></Banner>;
+  if (campaign.reviewPending) return <Banner tone="info" title="검수하고 있어요"><span>끝나면 자동으로 결과를 보여 드려요. 새로고침하지 않아도 돼요.</span></Banner>;
   if (campaign.rejectionReason && campaign.status === "수정 요청") {
     return <Banner tone="alert" title="플랫폼에서 반려된 광고예요">
       <span>반려 사유: {campaign.rejectionReason}</span>
@@ -186,18 +192,37 @@ function ResultBanner({ campaign, openCount }: { campaign: Campaign; openCount: 
   if (campaign.reviewError) return <Banner tone="alert" title="검수를 마치지 못했어요"><span>{campaign.reviewError}</span></Banner>;
   if (campaign.status === "수정 요청") return <Banner tone="alert" title="문구를 고친 뒤 다시 검수를 요청해 주세요"><span>다시 검수를 마치면 승인할 수 있어요.</span></Banner>;
   if (campaign.canApprove && openCount > 0) {
-    return <Banner tone="alert" title={`위험 표현 ${openCount}개를 찾았어요`}><span>고쳐 쓴 문장을 적용하거나 직접 고치는 걸 권해요. 내용을 확인했다면 그대로 승인할 수도 있어요.</span></Banner>;
+    return <Banner tone="warn" title={`위험 표현 ${openCount}개를 찾았어요`}><span>고쳐 쓴 문장을 적용하거나 직접 고치는 걸 권해요. 내용을 확인했다면 그대로 승인할 수도 있어요.</span></Banner>;
   }
   if (campaign.canApprove) return <Banner tone="ok" title="위험 표현이 없어요"><span>문구를 한 번 더 확인하고 ‘승인’을 눌러 주세요. AI 검수만으로는 승인되지 않아요.</span></Banner>;
-  return <Banner tone="alert" title="검수 결과를 기다리고 있어요"><span>결과가 나오면 자동으로 보여 드려요.</span></Banner>;
+  return <Banner tone="info" title="검수 결과를 기다리고 있어요"><span>결과가 나오면 자동으로 보여 드려요.</span></Banner>;
 }
 function approveHint(campaign: Campaign, canApprove: boolean, openCount: number) {
   if (canApprove) return openCount ? `경고 ${openCount}개를 확인했다면 그대로 승인할 수 있어요` : "위험 표현이 없어요. 문구를 확인하고 승인해 주세요.";
   if (campaign.reviewError) return "검수를 마쳐야 승인할 수 있어요";
   return "고친 문구로 다시 검수해야 승인할 수 있어요";
 }
-function Banner({ tone, title, children }: { tone: "alert" | "ok"; title: string; children: ReactNode }) {
-  return <div role="status" className={tone === "ok" ? ui.okBox : ui.alertBox}><Icon name={tone === "ok" ? "check" : "warning"} size={22} /><div><strong>{title}</strong>{children}</div></div>;
+/** alert: 고쳐야 승인 가능 · warn: 경고지만 승인 가능 · info: 기다리는 중 · ok: 경고 없음 */
+const BANNER = { alert: [ui.alertBox, "warning"], warn: [ui.warnBox, "warning"], info: [ui.infoBox, "clock"], ok: [ui.okBox, "check"] } as const;
+function Banner({ tone, title, children }: { tone: keyof typeof BANNER; title: string; children: ReactNode }) {
+  const [className, icon] = BANNER[tone];
+  return <div role="status" className={className}><Icon name={icon} size={22} /><div><strong>{title}</strong>{children}</div></div>;
+}
+
+/** 승인 뒤에 검수 화면을 열면: 승인된 문구와 그때 받은 경고를 읽기 전용으로 */
+function PastReview({ campaign }: { campaign: Campaign }) {
+  return <>
+    <PastStageNote campaign={campaign} />
+    <div className={`${ui.columns} ${ui.columnsWide}`}>
+      <CopiesView campaign={campaign} title="승인된 문구" />
+      <aside aria-label="검수 때 받은 경고" className={ui.stack}>
+        <h2 className={styles.asideTitle}>검수 때 받은 경고 {campaign.findings.length}개</h2>
+        {campaign.findings.length
+          ? campaign.findings.map((finding, index) => <FindingCard key={finding.id} finding={finding} index={index + 1} channel={finding.channel} />)
+          : <p className={ui.dashed}>검수에서 찾은 위험 표현이 없었어요.</p>}
+      </aside>
+    </div>
+  </>;
 }
 
 /** 캡션 안의 위험 표현을 찾아 번호와 함께 강조하고, 제안을 적용한 자리는 바뀐 문구를 초록 밑줄로 보여 준다 */
@@ -247,9 +272,9 @@ function JumpToFinding({ id, no }: { id: string; no: number }) {
   }}>{no}</button>;
 }
 
-function FindingCard({ finding, index, disabled, onApply }: { finding: RiskFinding; index: number; disabled: boolean; onApply: () => void }) {
+function FindingCard({ finding, index, disabled = true, onApply, channel }: { finding: RiskFinding; index: number; disabled?: boolean; onApply?: () => void; channel?: Channel }) {
   return <article id={cardId(finding.id)} tabIndex={-1} className={`${ui.card} ${styles.finding}`} data-applied={finding.applied} aria-labelledby={`finding-${finding.id}`}>
-    <div className={styles.findingHead}><span className={styles.no}>{index}</span><span className={styles.rule}>{finding.rule} {finding.ruleLabel}</span>{finding.applied && <span className={styles.done}><Icon name="check" size={14} />적용됨</span>}</div>
+    <div className={styles.findingHead}><span className={styles.no}>{index}</span><span className={styles.rule}>{finding.rule} {finding.ruleLabel}</span>{channel && <span className={styles.channel}>{channel}</span>}{finding.applied && <span className={styles.done}><Icon name="check" size={14} />적용됨</span>}</div>
     <h3 id={`finding-${finding.id}`}>{finding.title}</h3>
     <p className={styles.reason}>{finding.reason}</p>
     {finding.source && <a className={styles.source} href={finding.source.url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} />근거 자료: {finding.source.title}<span className={ui.srOnly}> (새 창)</span></a>}
@@ -258,7 +283,7 @@ function FindingCard({ finding, index, disabled, onApply }: { finding: RiskFindi
       {finding.quote && finding.replacement !== undefined && <p className={styles.swap}><del>{finding.quote}</del><span aria-hidden="true">→</span><ins>{finding.replacement || "(지우기)"}</ins></p>}
       {finding.suggestion !== finding.replacement && <p>{finding.suggestion}</p>}
     </div>
-    {canApply(finding)
+    {!onApply ? null : canApply(finding)
       ? <div className={ui.alignRight}><button type="button" className={`${ui.primary} ${ui.small}`} disabled={disabled || finding.applied} onClick={onApply}>{finding.applied ? "적용됨" : finding.quote && finding.replacement !== undefined ? "적용" : "#광고 붙이기"}</button></div>
       : !finding.applied && <p className={ui.help}>자동으로 바꿀 문구가 없어요. ‘직접 고치기’로 고쳐 주세요.</p>}
   </article>;

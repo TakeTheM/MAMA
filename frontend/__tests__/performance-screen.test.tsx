@@ -26,7 +26,9 @@ test("시스템이 ROAS를 계산하고 요약 확인 후 평가를 완료한다
   fill({ 노출: "12000", 클릭: "480", 전환: "36", 광고비: "50000", 매출: "144000" });
   fireEvent.click(screen.getByRole("button", { name: "요약 만들기" }));
   expect(await screen.findByText("288%")).toBeDefined();
-  expect(screen.getByText(/2\.9배/)).toBeDefined();
+  expect(screen.getAllByText(/2\.9배/).length).toBeGreaterThan(0);
+  // 100% 이상이면 광고비보다 매출이 많다고 알려 준다
+  expect(screen.getByText(/광고비보다 매출이 많아요/)).toBeDefined();
   expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(3);
   fireEvent.click(complete());
   expect(screen.getByRole("alertdialog", { name: "평가를 완료할까요?" })).toBeDefined();

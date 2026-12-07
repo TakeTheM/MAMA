@@ -1,7 +1,7 @@
-.caption { font-size: 14px; font-weight: 600; color: #3d3d3d; }
-.copy { font-size: 16px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
-.tags { font-size: 15px; line-height: 1.8; color: #3d3d3d; overflow-wrap: anywhere; }
-.copy mark, .tags mark { background: #fff0f0; color: #111; border-bottom: 2px solid #d61f26; padding: 1px 2px; }
+.caption { font-size: 12px; font-weight: 500; color: #888; }
+.copy { font-size: 15px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tags { font-size: 14px; line-height: 1.8; color: #3d6bb3; overflow-wrap: anywhere; }
+.copy mark, .tags mark { background: #fff5f5; color: #1d1d1d; border-bottom: 1px solid #e03131; padding: 1px 2px; }
 .tags .missing { border-bottom-style: dashed; }
 /* 제안을 적용한 자리: 위험 표시 대신 초록 밑줄로 바뀐 곳을 알려 준다 */
 .copy .fixed, .tags .fixed { text-decoration: none; background: #eef8f1; color: #111; border-bottom: 2px solid #217344; padding: 1px 2px; animation: fixed-in .4s ease-out; }
@@ -12,25 +12,34 @@
 .copy sup, .tags sup { color: #111; font-weight: 700; font-size: 11px; margin-left: 2px; }
 .decision { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; align-items: center; }
 .decision > span { margin-right: auto; }
-.finding { padding: 22px; gap: 14px; }
-.finding[data-applied="true"] { background: #fafafa; }
-.finding h3 { font-size: 15px; margin: 0; }
+.finding { padding: 18px 20px; gap: 12px; }
+.finding[data-applied="true"] { background: #fafbfc; }
+.finding h3 { font-size: 14px; font-weight: 600; margin: 0; }
 .findingHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.no { width: 26px; height: 26px; border-radius: 50%; background: #fff0f0; border: 1px solid #f6c9cb; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.rule { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 4px; background: #fff0f0; border: 1px solid #f6c9cb; }
-.done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #217344; font-weight: 600; }
-.reason { font-size: 14px; line-height: 1.6; color: #3d3d3d; }
-.source { font-size: 14px; display: inline-flex; align-items: flex-start; gap: 6px; text-decoration: underline !important; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.no { width: 20px; height: 20px; border-radius: 50%; background: #f1f3f5; color: #555; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.rule { font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 6px; background: #fdeeee; color: #d0312d; }
+.done { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #2b8a3e; font-weight: 500; }
+.reason { font-size: 13px; line-height: 1.6; color: #555; }
+.source { font-size: 13px; color: #666; display: inline-flex; align-items: flex-start; gap: 6px; text-decoration: underline !important; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .source svg { margin-top: 3px; }
-.suggestion { border-radius: 8px; background: #f7f7f7; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
-.suggestion span { font-size: 12px; font-weight: 700; color: #6b6b6b; letter-spacing: .04em; }
-.suggestion p { font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.suggestion { border-radius: 10px; background: #f5f6f8; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.suggestion span { font-size: 12px; font-weight: 500; color: #888; }
+.suggestion p { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .swap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .swap del { color: #8a8a8a; }
-.swap ins { text-decoration: none; font-weight: 700; color: #217344; }
+.swap ins { text-decoration: none; font-weight: 600; color: #2b8a3e; }
 @media (max-width: 767px) { .decision > span { flex-basis: 100%; } .decision > button { flex: 1 1 0; } }
 /* 문구 속 경고 번호: 누르면 해당 경고 카드로 이동한다 */
 .jump { border: 0; padding: 0 2px; margin: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-width: 16px; }
-.jump:focus-visible { outline: 2px solid #e26355; outline-offset: 1px; border-radius: 3px; }
+.jump:focus-visible { outline: 2px solid #e26355; outline-offset: 1px; border-radius: 5px; }
 .finding:focus { outline: none; }
-.finding:focus-visible, .finding:focus { box-shadow: 0 0 0 3px #e2635566; }
+.finding:focus-visible, .finding:focus { border-color: #e26355; }
+
+/* 문구(왼쪽 위) · 경고 설명(오른쪽) · 승인 줄(왼쪽 아래). 한 줄로 쌓일 때는 이 순서 그대로 */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; gap: 16px 20px; align-items: start; }
+.layout > * { min-width: 0; }
+.layout > aside { grid-column: 2; grid-row: 1 / span 2; }
+.decisionArea { grid-column: 1; grid-row: 2; }
+@media (max-width: 1199px) { .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 24px; } .layout > aside, .decisionArea { grid-column: auto; grid-row: auto; } }
+.channel { font-size: 12px; color: #999; }
+.asideTitle { font-size: 15px !important; }

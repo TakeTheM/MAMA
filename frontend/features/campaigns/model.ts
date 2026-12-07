@@ -7,8 +7,9 @@ export const CATEGORIES: Category[] = ["식품", "화장품", "생활용품", "�
 
 /** 화면 입력값 그대로(문자열) 보낸다. 숫자 변환·검사는 백엔드가 한다. */
 export type PlanInput = {
-  productName: string; productDescription: string; price: string; category: Category;
-  goal: Goal; channels: Channel[]; budgetAmount: string; budgetDays: string;
+  productName: string; productDescription: string; price: string;
+  /** 아직 고르지 않았으면 "" (화면이 임의로 미리 골라 두지 않는다) */
+  category: Category | ""; goal: Goal | ""; channels: Channel[]; budgetAmount: string; budgetDays: string;
 };
 export type PlanField = keyof PlanInput;
 

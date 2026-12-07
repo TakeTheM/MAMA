@@ -1,6 +1,6 @@
 export type IconName =
   | "campaign" | "plus" | "chart" | "clock" | "check" | "info" | "alert" | "warning"
-  | "sparkle" | "lock" | "redo" | "link" | "close" | "chevron";
+  | "sparkle" | "lock" | "redo" | "link" | "close" | "chevron" | "pen" | "play" | "flag";
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -18,5 +18,8 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
     {name === "link" && <><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></>}
     {name === "close" && <path d="M6 6l12 12M18 6L6 18" />}
     {name === "chevron" && <path d="M6 9l6 6 6-6" />}
+    {name === "pen" && <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>}
+    {name === "play" && <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>}
+    {name === "flag" && <><path d="M5 21V4" /><path d="M5 4h12l-2 4 2 4H5" /></>}
   </svg>;
 }

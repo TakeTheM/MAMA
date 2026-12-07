@@ -22,9 +22,9 @@ test("예약 성공 후 기록 경로로 이동하고 두 화면 사이 데이�
   const getCampaign = vi.spyOn(adapter, "getCampaign");
   const view = render(<Harness adapter={adapter} />);
   expect(screen.getByRole("status").textContent).toContain("불러오는 중");
-  const amount = await screen.findByLabelText("금액 (원)") as HTMLInputElement;
-  expect(amount.value).toBe("70000");
-  expect((screen.getByLabelText("기간 (일)") as HTMLInputElement).value).toBe("7");
+  const amount = await screen.findByLabelText("금액") as HTMLInputElement;
+  expect(amount.value).toBe("70,000");
+  expect((screen.getByLabelText("기간") as HTMLInputElement).value).toBe("7");
   fillPlan();
   fireEvent.change(amount, { target: { value: "50000" } });
   fireEvent.click(screen.getByRole("button", { name: "게시 예약" }));
@@ -56,7 +56,7 @@ test("저장 실패 시 입력 보존·재시도·중복 제출 방지", async (
   const adapter = createMockAdapter({ delay: 20, scenario: "save-error" });
   const mutate = vi.spyOn(adapter, "mutate");
   render(<Harness adapter={adapter} />);
-  const amount = await screen.findByLabelText("금액 (원)") as HTMLInputElement;
+  const amount = await screen.findByLabelText("금액") as HTMLInputElement;
   fillPlan();
   fireEvent.change(amount, { target: { value: "50000" } });
   const save = screen.getByRole("button", { name: "게시 예약" });
@@ -72,20 +72,23 @@ test("저장 실패 시 입력 보존·재시도·중복 제출 방지", async (
 });
 
 test("날짜와 시각을 모두 요구하고 오류를 입력에 연결한다", async () => {
-  render(<Harness adapter={createMockAdapter({ delay: 0 })} />);
-  await screen.findByLabelText("금액 (원)");
+  const adapter = createMockAdapter({ delay: 0 });
+  const mutate = vi.spyOn(adapter, "mutate");
+  render(<Harness adapter={adapter} />);
+  await screen.findByLabelText("금액");
   fireEvent.click(screen.getByRole("button", { name: "게시 예약" }));
   expect(await screen.findByRole("alert")).toBeDefined();
   for (const label of ["게시 예정일", "시각"]) {
     expect(screen.getByLabelText(label).getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByLabelText(label).getAttribute("aria-describedby")).toContain("action-error");
+    expect(screen.getByLabelText(label).getAttribute("aria-describedby")).toContain("schedule-time-error");
   }
+  expect(mutate).not.toHaveBeenCalled();
   expect(push).not.toHaveBeenCalled();
 });
 
 test("입력 중 24시간 미만 경고를 표시하며 저장은 허용한다", async () => {
   render(<Harness adapter={createMockAdapter({ delay: 0 })} />);
-  await screen.findByLabelText("금액 (원)");
+  await screen.findByLabelText("금액");
   fillPlan(2);
   expect(screen.getByText(REVIEW_WARNING)).toBeDefined();
   fillPlan(25);
@@ -95,10 +98,11 @@ test("입력 중 24시간 미만 경고를 표시하며 저장은 허용한다",
   await waitFor(() => expect(push).toHaveBeenCalledOnce());
 });
 
-test("반려 입력은 항상 펼쳐지며 수정 요청에도 사유가 유지된다", async () => {
+test("반려 입력은 '반려 기록하기'를 눌러 펼치며 수정 요청에도 사유가 유지된다", async () => {
   render(<Harness mode="records" adapter={createMockAdapter({ scenario: "scheduled", delay: 0 })} />);
-  const reason = await screen.findByLabelText(/반려 사유/);
-  expect(reason.closest("details")).toBeNull();
+  // 드문 경우라 평소에는 접혀 있다
+  fireEvent.click(await screen.findByRole("button", { name: "반려 기록하기" }));
+  const reason = screen.getByLabelText(/반려 사유/);
   fireEvent.click(screen.getByRole("button", { name: "반려 기록" }));
   expect((await screen.findByRole("alert")).textContent).toBe("반려 사유를 입력해 주세요.");
   expect(reason.getAttribute("aria-invalid")).toBe("true");
@@ -132,7 +136,7 @@ test("승인됨에서 기록 경로로 직접 접근하면 예약 링크를 제�
 
 test("시나리오 변경과 Provider 재생성은 세션을 초기화한다", async () => {
   const view = render(<Harness />);
-  await screen.findByLabelText("금액 (원)");
+  await screen.findByLabelText("금액");
   fireEvent.click(screen.getByText("데모 도구"));
   fireEvent.change(screen.getByLabelText("테스트 시나리오"), { target: { value: "running" } });
   await screen.findByRole("heading", { name: "저장된 게시 계획" });
@@ -151,7 +155,7 @@ test("시나리오 변경과 Provider 재생성은 세션을 초기화한다", a
 test("현재 단계와 실제 승인 정보를 표시하며 범위 밖 취소 기능은 추가하지 않는다", async () => {
   render(<Harness adapter={createMockAdapter({ delay: 0 })} />);
   await screen.findByLabelText("게시 예정일");
-  expect(screen.getByRole("list", { name: "진행 단계" }).querySelector('[aria-current="step"]')?.textContent).toBe("04 게시 예약");
+  expect(screen.getByRole("list", { name: "진행 단계" }).querySelector('[aria-current="step"]')?.textContent).toBe("04 게시예약 전");
   expect(screen.getByRole("heading", { name: "승인된 문구" })).toBeDefined();
   expect(screen.getByText(/오후에 따뜻한 한 잔/)).toBeDefined();
   expect(screen.queryByRole("button", { name: "캠페인 취소" })).toBeNull();
@@ -170,7 +174,7 @@ test("금액에 쉼표를 써도 저장하고, 지난 시각은 저장 전에 �
   const adapter = createMockAdapter({ delay: 0 });
   const mutate = vi.spyOn(adapter, "mutate");
   render(<Harness adapter={adapter} />);
-  const amount = await screen.findByLabelText("금액 (원)") as HTMLInputElement;
+  const amount = await screen.findByLabelText("금액") as HTMLInputElement;
   expect((screen.getByLabelText("게시 예정일") as HTMLInputElement).min).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   fillPlan(-2);
   expect(screen.getByText("이미 지난 시각이에요. 지금 이후로 골라 주세요.")).toBeDefined();
@@ -187,10 +191,10 @@ test("쉼표 위치가 틀린 금액·기간은 다른 숫자로 저장하지 �
   const adapter = createMockAdapter({ delay: 0 });
   const mutate = vi.spyOn(adapter, "mutate");
   render(<Harness adapter={adapter} />);
-  const amount = await screen.findByLabelText("금액 (원)") as HTMLInputElement;
+  const amount = await screen.findByLabelText("금액") as HTMLInputElement;
   fillPlan(48);
   fireEvent.change(amount, { target: { value: "50,00" } });
-  fireEvent.change(screen.getByLabelText("기간 (일)"), { target: { value: "1,5" } });
+  fireEvent.change(screen.getByLabelText("기간"), { target: { value: "1,5" } });
   expect(screen.getAllByText("쉼표는 세 자리마다 넣어 주세요. 예: 50,000")).toHaveLength(2);
   expect(amount.getAttribute("aria-invalid")).toBe("true");
   expect(amount.getAttribute("aria-describedby")).toBe("amount-format");
@@ -199,7 +203,7 @@ test("쉼표 위치가 틀린 금액·기간은 다른 숫자로 저장하지 �
   fireEvent.submit(save.closest("form") as HTMLFormElement);
   expect(mutate).not.toHaveBeenCalled();
   fireEvent.change(amount, { target: { value: "50,000" } });
-  fireEvent.change(screen.getByLabelText("기간 (일)"), { target: { value: "5" } });
+  fireEvent.change(screen.getByLabelText("기간"), { target: { value: "5" } });
   fireEvent.click(save);
   await waitFor(() => expect(push).toHaveBeenCalledOnce());
   expect(mutate.mock.calls[0][1]).toMatchObject({ schedule: { amount: 50000, days: 5 } });
