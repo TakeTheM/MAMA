@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { CampaignApiProvider } from "../features/campaigns/api-context";
 import { DraftScreen } from "../features/campaigns/draft/draft-screen";
@@ -26,6 +27,27 @@ test("채널별로 캡션과 해시태그를 고치고 저장한다", async () =
   expect(saved.drafts.X?.hashtags).toContain("#핸드크림");
   expect(saved.drafts.X?.hashtags).not.toContain("#소상공인");
   expect(saved.status).toBe("초안 생성됨");
+});
+
+test("탭에 돌아오면 서버 초안을 갱신하면서 입력 중인 채널 문구는 보존한다", async () => {
+  const api = createMockCampaignApi({ delay: 0 });
+  const original = await api.getCampaign("c");
+  render(<CampaignApiProvider api={api}><DraftScreen campaignId="c" /></CampaignApiProvider>);
+  fireEvent.change(await screen.findByLabelText("캡션"), { target: { value: "작성 중인 인스타그램 문구" } });
+  await api.saveDraft("c", "X", { caption: "다른 탭에서 저장한 X 문구", hashtags: [] });
+  await api.saveDraft("c", "인스타그램", { caption: "다른 탭에서 저장한 인스타그램 문구", hashtags: original.drafts.인스타그램?.hashtags ?? [] });
+
+  try {
+    focusManager.setFocused(false);
+    await act(async () => { focusManager.setFocused(true); });
+    fireEvent.click(screen.getByRole("tab", { name: "X" }));
+    await waitFor(() => expect((screen.getByLabelText("캡션") as HTMLTextAreaElement).value).toBe("다른 탭에서 저장한 X 문구"));
+    fireEvent.click(screen.getByRole("tab", { name: /인스타그램/ }));
+    expect((screen.getByLabelText("캡션") as HTMLTextAreaElement).value).toBe("작성 중인 인스타그램 문구");
+    expect(screen.getByText(/다른 탭에서 수정한 내용이 있어요/)).toBeDefined();
+  } finally {
+    focusManager.setFocused(undefined);
+  }
 });
 
 test("캡션이 빈 채널이 있으면 검수 요청을 거절한다", async () => {

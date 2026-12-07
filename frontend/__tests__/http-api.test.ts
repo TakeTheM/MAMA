@@ -59,6 +59,18 @@ test("로그인 세션이 없으면 인증 헤더 없이 부르고, 401이면 �
   window.history.replaceState(null, "", "/");
 });
 
+test("일반 목록은 성과를 따로 요청하지 않고 참고 캠페인은 최근 평가 완료 건의 성과만 조회한다", async () => {
+  const older = campaignOut({ id: 7, status: "성과 평가 완료" });
+  const latest = campaignOut({ id: 8, status: "성과 평가 완료", updated_at: "2026-12-03T00:00:00Z" });
+  stub((url) => url.endsWith("/performance") ? json(200, { roas: 2.58 }) : json(200, { items: [older, latest] }));
+  const api = createHttpCampaignApi();
+
+  expect((await api.listCampaigns(false)).map((item) => item.id)).toEqual(["8", "7"]);
+  expect(calls.map(({ url }) => url)).toEqual(["/api/v1/campaigns?limit=100"]);
+  await expect(api.getLatestEvaluated()).resolves.toMatchObject({ id: "8", roas: 258 });
+  expect(calls.slice(1).map(({ url }) => url)).toEqual(["/api/v1/campaigns?limit=100", "/api/v1/campaigns/8/performance"]);
+});
+
 test("응답을 화면 모델로 옮긴다: 채널 이름, 경고, 승인 가능, 기록", () => {
   const campaign = toCampaign(campaignOut(), {
     history: [

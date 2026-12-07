@@ -1,9 +1,10 @@
+import { focusManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { CampaignApiProvider, useCampaign } from "../features/campaigns/api-context";
+import { CampaignApiProvider, REVIEW_POLL_MS, useCampaign } from "../features/campaigns/api-context";
 import { createMockCampaignApi } from "../features/campaigns/mock-api";
 import type { RiskFinding } from "../features/campaigns/model";
-import { REVIEW_POLL_MS, ReviewScreen, applyFinding, canApply } from "../features/campaigns/review/review-screen";
+import { ReviewScreen, applyFinding, canApply } from "../features/campaigns/review/review-screen";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
@@ -24,6 +25,26 @@ test("위험 표현은 경고로 보여 주고, 검수를 마쳤으면 승인 �
   expect(screen.getByText("위험 표현 2개를 찾았어요").closest("[role=status]")?.className).toMatch(/warnBox/);
   expect(approveButton().className).toMatch(/primary/);
   expect(screen.getByRole("button", { name: "다시 검수 요청" }).className).toMatch(/secondary/);
+});
+
+test("자동 갱신 뒤에도 편집 중인 문구의 기존 제안을 적용 상태로 유지한다", async () => {
+  const api = createMockCampaignApi({ delay: 0 });
+  const original = await api.getCampaign("a");
+  const get = vi.spyOn(api, "getCampaign");
+  render(<CampaignApiProvider api={api}><ReviewScreen campaignId="a" /></CampaignApiProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "적용" }));
+  expect((screen.getByRole("button", { name: "적용됨" }) as HTMLButtonElement).disabled).toBe(true);
+
+  get.mockResolvedValue({ ...original, name: "다른 탭에서 갱신한 캠페인", updatedAt: "2026-12-07T04:30:00Z" });
+  try {
+    focusManager.setFocused(false);
+    await act(async () => { focusManager.setFocused(true); });
+    await screen.findByRole("heading", { name: "다른 탭에서 갱신한 캠페인" });
+    expect((screen.getByRole("button", { name: "적용됨" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "적용" })).toBeNull();
+  } finally {
+    focusManager.setFocused(undefined);
+  }
 });
 
 test("경고가 남아 있으면 한 번 더 확인받고 승인한다", async () => {
@@ -203,9 +224,9 @@ test("다시 읽기를 시작한 뒤 화면이 이미 새 응답으로 바뀌었
   const { result } = renderHook(() => useCampaign("a"), { wrapper: ({ children }) => <CampaignApiProvider api={racing}>{children}</CampaignApiProvider> });
   await waitFor(() => expect(result.current.campaign?.reviewPending).toBe(true));
   let slow: Promise<void> = Promise.resolve();
-  act(() => { slow = result.current.refresh(); });
-  await act(() => result.current.refresh());
-  expect(result.current.campaign?.reviewPending).toBeFalsy();
+  act(() => { slow = result.current.reload(); });
+  await act(() => result.current.reload());
+  await waitFor(() => expect(result.current.campaign?.reviewPending).toBeFalsy());
   await act(async () => { release(reviewing); await slow; });
   expect(result.current.campaign?.reviewPending).toBeFalsy();
   expect(result.current.campaign?.updatedAt).toBe(done.updatedAt);

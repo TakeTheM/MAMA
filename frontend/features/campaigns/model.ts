@@ -81,7 +81,7 @@ export class ApiError extends Error {
 
 /** 화면이 쓰는 API. 실제 화면은 http-api.ts(FastAPI)를, 테스트는 mock-api.ts를 쓴다. */
 export interface CampaignApi {
-  listCampaigns(): Promise<CampaignSummary[]>;
+  listCampaigns(includePerformance?: boolean): Promise<CampaignSummary[]>;
   getCampaign(id: string): Promise<Campaign>;
   /** 최근 성과 평가 완료 캠페인 (새 캠페인 화면 안내용) */
   getLatestEvaluated(): Promise<CampaignSummary | null>;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_KR } from "next/font/google";
 import { AppFrame } from "@/components/ui/app-shell";
+import { QueryProvider } from "@/lib/query-provider";
 import "./globals.css";
 
 const plex = IBM_Plex_Sans_KR({
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`${plex.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col"><AppFrame>{children}</AppFrame></body>
+      <body className="min-h-full flex flex-col"><QueryProvider><AppFrame>{children}</AppFrame></QueryProvider></body>
     </html>
   );
 }

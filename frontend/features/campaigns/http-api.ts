@@ -193,15 +193,20 @@ export function createHttpCampaignApi(): CampaignApi {
     await call(() => apiFetch<unknown>(`${BASE}/${encodeURIComponent(id)}/${path}`, { method: "POST", body }), id);
     return get(id);
   };
-  async function summaries(): Promise<CampaignSummary[]> {
-    const list = await apiFetch<{ items: CampaignOut[] }>(`${BASE}?limit=100`);
-    const perf = await Promise.all(list.items.map((item) => (hasPerformance(item.status) ? getPerformance(item.id).catch(() => null) : Promise.resolve(null))));
-    return list.items.map((item, index) => ({
+  async function list() {
+    const { items } = await apiFetch<{ items: CampaignOut[] }>(`${BASE}?limit=100`);
+    return items.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  }
+  async function summarize(item: CampaignOut, includePerformance: boolean): Promise<CampaignSummary> {
+    const performance = includePerformance && item.status === "성과 평가 완료"
+      ? await getPerformance(item.id).catch(() => null)
+      : null;
+    return {
       id: String(item.id), name: campaignName(item), status: item.status, updatedAt: item.updated_at,
       channels: item.channels.map((channel) => TO_UI[channel]),
       findingCount: item.status === "검수 대기" ? item.review?.findings.length ?? 0 : 0,
-      roas: perf[index]?.roas == null ? null : Math.round((perf[index]?.roas as number) * 100),
-    })).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+      roas: performance?.roas == null ? null : Math.round(performance.roas * 100),
+    };
   }
   async function savePlan(id: string | null, plan: PlanInput): Promise<string> {
     if (id === null) return String((await apiFetch<CampaignOut>(BASE, { method: "POST", body: planBody(plan, true) })).id);
@@ -210,11 +215,12 @@ export function createHttpCampaignApi(): CampaignApi {
   }
 
   return {
-    listCampaigns: () => call(summaries),
+    listCampaigns: (includePerformance = true) => call(async () =>
+      Promise.all((await list()).map((item) => summarize(item, includePerformance)))),
     getCampaign: get,
     async getLatestEvaluated() {
-      const items = await call(summaries);
-      return items.find((item) => item.status === "성과 평가 완료") ?? null;
+      const latest = (await call(list)).find((item) => item.status === "성과 평가 완료");
+      return latest ? summarize(latest, true) : null;
     },
     async savePlan(id, plan) {
       const saved = await call(() => savePlan(id, plan), id ?? undefined);
