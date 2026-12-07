@@ -7,6 +7,7 @@ from app.auth import router as auth_router
 from app.campaigns import router as campaign_router
 from app.database import get_engine
 from app.models import Campaign, CampaignStatusHistory
+from app.social_trends import router as social_trends_router
 
 app = FastAPI(
     title="MAMA API", version="0.1.0",
@@ -17,6 +18,7 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 app.include_router(campaign_router)
+app.include_router(social_trends_router)
 
 
 @app.get("/api/health")

@@ -42,7 +42,10 @@ def fake_llm():
 
 
 @pytest.mark.mysql
-def test_generate_drafts(client, fake_llm):
+@pytest.mark.parametrize("with_trends", [True, False])
+def test_generate_drafts(client, fake_llm, monkeypatch, with_trends):
+    if not with_trends:
+        monkeypatch.setattr("app.drafts.trending_keywords", lambda: ())
     created = client.post(BASE, json=PRODUCT)
     assert created.status_code == 201
     path = f"{BASE}/{created.json()['id']}"
@@ -56,6 +59,13 @@ def test_generate_drafts(client, fake_llm):
     history = client.get(path + "/history").json()
     assert len(history) == 2 and history[-1]["next_status"] == "초안 생성됨"
     payload = fake_llm.calls[0][1]
+    expected_keywords = ["동네 빵"] if with_trends else []
+    assert history[-1]["snapshot"]["google_trends_keywords"] == expected_keywords
+    if with_trends:
+        assert payload["google_trends_keywords"] == expected_keywords
+    else:
+        assert "google_trends_keywords" not in payload
+    assert payload["product_category"] == "식품"
     assert not {"owner_id", "customer_name", "address", "phone", "cost", "id"} & payload.keys()
 
 
