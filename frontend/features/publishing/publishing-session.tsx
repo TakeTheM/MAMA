@@ -1,6 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { campaignKeys, refreshCampaignViews } from "@/lib/campaign-query";
+import { QueryProvider } from "@/lib/query-provider";
 import { type Campaign, type Mutation, type PublishingAdapter, PublishingError } from "./model";
 import { createHttpPublishingAdapter } from "./http-adapter";
 import { createMockAdapter, type Scenario } from "./mock-adapter";
@@ -29,10 +32,11 @@ export function PublishingProvider({ campaignId, children, adapter, demo = false
   const [scenario, setScenario] = useState<Scenario>("approved");
   const [http] = useState(() => (adapter || demo ? null : createHttpPublishingAdapter()));
   const source = adapter ?? http ?? undefined;
+  const session = <SessionProvider key={`${campaignId}:${scenario}`} campaignId={campaignId} scenario={scenario} adapter={source}>
+    {children}
+  </SessionProvider>;
   return <DemoContext.Provider value={demo && !adapter ? { scenario, changeScenario: setScenario } : null}>
-      <SessionProvider key={`${campaignId}:${scenario}`} campaignId={campaignId} scenario={scenario} adapter={source}>
-        {children}
-      </SessionProvider>
+    {adapter || demo ? <QueryProvider key={`${campaignId}:${scenario}`}>{session}</QueryProvider> : session}
   </DemoContext.Provider>;
 }
 
@@ -40,53 +44,50 @@ function SessionProvider({ campaignId, scenario, adapter, children }: {
   campaignId: string; scenario: Scenario; adapter?: PublishingAdapter; children: ReactNode;
 }) {
   const [source] = useState(() => adapter ?? createMockAdapter({ scenario }));
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [loadError, setLoadError] = useState<PublishingError | null>(null);
-  const [error, setError] = useState<PublishingError | null>(null);
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [warning, setWarning] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  const client = useQueryClient();
+  const queryKey = campaignKeys.publishing(campaignId);
+  const mutationKey = campaignKeys.change(campaignId);
+  const changing = useIsMutating({ mutationKey }) > 0;
+  const query = useQuery({ queryKey, queryFn: () => source.getCampaign(campaignId), enabled: !changing });
   const lock = useRef(false);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    mounted.current = true;
-    let active = true;
-    source.getCampaign(campaignId).then((data) => {
-      if (active) setCampaign(data);
-    }).catch((failure: unknown) => {
-      if (active) setLoadError(asError(failure));
-    });
-    return () => { active = false; mounted.current = false; };
-  }, [source, campaignId, attempt]);
-
-  const reload = useCallback(() => {
-    setLoadError(null);
-    setAttempt((value) => value + 1);
-  }, []);
+  const change = useMutation({
+    mutationKey,
+    mutationFn: (command: Mutation) => source.mutate(campaignId, command),
+    onMutate: () => client.cancelQueries({ queryKey: campaignKeys.entity(campaignId) }),
+    onSuccess: (result) => {
+      client.setQueryData(queryKey, result.campaign);
+      refreshCampaignViews(client, campaignKeys.detail(campaignId));
+    },
+    onError: () => {
+      refreshCampaignViews(client, campaignKeys.detail(campaignId));
+      void client.invalidateQueries({ queryKey });
+    },
+  });
 
   async function mutate(command: Mutation) {
-    if (lock.current) return false;
+    if (lock.current || changing) return false;
     lock.current = true;
-    setPending(true); setError(null); setNotice("");
     try {
-      const result = await source.mutate(campaignId, command);
-      if (!mounted.current) return false;
-      setCampaign(result.campaign);
-      setWarning(result.warning ?? "");
-      setNotice(`${result.campaign.status} 상태로 기록했습니다.`);
+      await change.mutateAsync(command);
       return true;
-    } catch (failure) {
-      if (mounted.current) setError(asError(failure));
+    } catch {
       return false;
     } finally {
       lock.current = false;
-      if (mounted.current) setPending(false);
     }
   }
 
-  return <SessionContext.Provider value={{ campaignId, campaign, loadError, error, pending, notice, warning, reload, mutate }}>{children}</SessionContext.Provider>;
+  const queryError = query.error ? asError(query.error) : null;
+  const loadError = queryError && (
+    ["unauthorized", "forbidden", "not_found"].includes(queryError.code) || (!query.data && !query.isFetching)
+  ) ? queryError : null;
+  return <SessionContext.Provider value={{
+    campaignId, campaign: query.data ?? null, loadError, mutate,
+    error: change.error ? asError(change.error) : null, pending: change.isPending,
+    notice: change.data ? `${change.data.campaign.status} 상태로 기록했습니다.` : "",
+    warning: change.data?.warning ?? "",
+    reload: () => { void query.refetch(); },
+  }}>{children}</SessionContext.Provider>;
 }
 
 export function usePublishingSession() {

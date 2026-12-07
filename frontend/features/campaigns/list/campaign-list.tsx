@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { campaignKeys } from "@/lib/campaign-query";
 import { AppShell } from "@/components/ui/app-shell";
 import { Icon } from "@/components/ui/icon";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -61,16 +63,14 @@ function nextStep(campaign: CampaignSummary): { text: string; urgent?: boolean }
 
 function useCampaignList() {
   const api = useCampaignApi();
-  const [items, setItems] = useState<CampaignSummary[] | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    api.listCampaigns().then((data) => { if (active) setItems(data); })
-      .catch((failure: unknown) => { if (active) setError(asApiError(failure)); });
-    return () => { active = false; };
-  }, [api, attempt]);
-  return { items, error, retry: () => { setError(null); setItems(null); setAttempt((value) => value + 1); } };
+  const query = useQuery({ queryKey: campaignKeys.summaries, queryFn: () => api.listCampaigns() });
+  const error = query.error ? asApiError(query.error) : null;
+  const denied = error?.code === "unauthorized" || error?.code === "forbidden";
+  return {
+    items: denied ? null : query.data ?? null,
+    error: query.isFetching ? null : error,
+    retry: () => { void query.refetch(); },
+  };
 }
 
 function ListState({ error, retry }: { error: ApiError | null; retry: () => void }) {

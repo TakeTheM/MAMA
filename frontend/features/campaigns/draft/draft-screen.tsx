@@ -8,6 +8,7 @@ import { ConfirmBox } from "@/components/ui/confirm-box";
 import { Icon } from "@/components/ui/icon";
 import { UnsavedGuard } from "@/components/ui/unsaved-guard";
 import ui from "@/components/ui/ui.module.css";
+import { useEditableData } from "@/lib/use-editable-data";
 import { type Channel, campaignPath } from "@/lib/campaign-status";
 import { useCampaign } from "../api-context";
 import { LENGTH_RULE, channelLength } from "../channel-length";
@@ -39,7 +40,7 @@ function DraftEditor({ campaign, session }: { campaign: Campaign; session: Sessi
   const router = useRouter();
   const channels = campaign.plan.channels;
   const [active, setActive] = useState<Channel>(channels[0]);
-  const [drafts, setDrafts] = useState<Partial<Record<Channel, ChannelCopy>>>(() => structuredClone(campaign.drafts));
+  const [drafts, setDrafts] = useEditableData(campaign.drafts);
   const [newTag, setNewTag] = useState("");
   // 고친 채널을 다시 만들면 고친 내용이 사라지므로 그때만 한 번 더 묻는다.
   const [confirmRegenerate, setConfirmRegenerate] = useState<Channel | null>(null);

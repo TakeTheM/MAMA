@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { AppShell } from "@/components/ui/app-shell";
 import { ConfirmBox } from "@/components/ui/confirm-box";
 import { Icon } from "@/components/ui/icon";
 import { UnsavedGuard } from "@/components/ui/unsaved-guard";
 import ui from "@/components/ui/ui.module.css";
+import { useEditableData } from "@/lib/use-editable-data";
 import { type Channel, campaignPath } from "@/lib/campaign-status";
 import { useCampaign } from "../api-context";
 import type { Campaign, ChannelCopy, RiskFinding } from "../model";
@@ -33,8 +34,6 @@ export function ReviewScreen({ campaignId }: { campaignId: string }) {
 }
 
 type Session = ReturnType<typeof useCampaign>;
-/** 검수가 아직 끝나지 않았을 때 결과를 다시 확인하는 간격 */
-export const REVIEW_POLL_MS = 3000;
 
 /** 버튼 한 번으로 고칠 수 있는 경고인가 (바꿀 문구가 있거나, 광고 표시 누락이라 #광고를 붙이면 되는 경우) */
 export function canApply(finding: RiskFinding) {
@@ -64,11 +63,11 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
   const channels = campaign.plan.channels;
   // 고친 문구는 '다시 검수 요청'과 함께 보낸다(백엔드는 검수 대기에서 문구를 따로 저장하지 않는다).
   const [base, setBase] = useState(campaign.updatedAt);
-  const [drafts, setDrafts] = useState(() => structuredClone(campaign.drafts));
+  const [drafts, setDrafts] = useEditableData(campaign.drafts);
   const [applied, setApplied] = useState<string[]>([]);
   const [localError, setLocalError] = useState("");
   if (base !== campaign.updatedAt) {
-    setBase(campaign.updatedAt); setDrafts(structuredClone(campaign.drafts)); setApplied([]); setLocalError("");
+    setBase(campaign.updatedAt); setApplied([]); setLocalError("");
   }
   const allFindings = campaign.findings.map((finding) => ({ ...finding, applied: finding.applied || applied.includes(finding.id) }));
   const open = allFindings.filter((finding) => !finding.applied);
@@ -76,20 +75,6 @@ function ReviewBody({ campaign, session }: { campaign: Campaign; session: Sessio
   const [editing, setEditing] = useState(false);
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const { refresh } = session;
-  // 다른 곳에서 요청한 검수가 진행 중이면 사장님이 새로고침하지 않아도 끝나는 대로 결과를 보여 준다.
-  // 앞 조회가 끝난 뒤에 다음 조회를 예약해서 요청이 겹치지 않게 한다(겹치면 늦게 온 '검수 중' 응답이 완료 화면을 덮을 수 있다).
-  useEffect(() => {
-    if (!campaign.reviewPending) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      await refresh();
-      if (!stopped) timer = setTimeout(poll, REVIEW_POLL_MS);
-    };
-    timer = setTimeout(poll, REVIEW_POLL_MS);
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [campaign.reviewPending, refresh]);
   const copy = drafts[active] ?? { caption: "", hashtags: [] };
   const findings = allFindings.filter((finding) => finding.channel === active);
   const changed = JSON.stringify(drafts) !== JSON.stringify(campaign.drafts);

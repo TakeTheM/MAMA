@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState, type ReactNode } from "react";
+import { campaignKeys, refreshCampaignViews } from "@/lib/campaign-query";
 import { AppShell } from "@/components/ui/app-shell";
 import { Icon } from "@/components/ui/icon";
 import ui from "@/components/ui/ui.module.css";
+import { useEditableData } from "@/lib/use-editable-data";
 import { formatNumberInput } from "@/lib/number-input";
 import { CHANNELS, type Channel, campaignPath } from "@/lib/campaign-status";
 import { asApiError, useCampaign, useCampaignApi } from "../api-context";
-import { type ApiError, type Campaign, type CampaignSummary, CATEGORIES, GOALS, type PlanField, type PlanInput } from "../model";
+import { CATEGORIES, GOALS, type PlanField, type PlanInput } from "../model";
 import { Feedback, Heading, LoadGate, PastStageNote, PlanFacts, WrongStage, isPastStep } from "../shared";
 import styles from "./plan.module.css";
 
@@ -46,19 +49,33 @@ export function PlanScreen({ campaignId }: { campaignId: string }) {
 function PlanForm({ campaignId, initial }: { campaignId: string | null; initial: PlanInput }) {
   const api = useCampaignApi();
   const router = useRouter();
-  const [values, setValues] = useState<PlanInput>(initial);
-  const [pending, setPending] = useState<"save" | "draft" | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
+  const [values, setValues] = useEditableData(initial);
   const [notice, setNotice] = useState("");
-  const [reference, setReference] = useState<CampaignSummary | null>(null);
   // 첫 임시 저장으로 만든 캠페인 id. 다음 저장·초안 만들기는 이 캠페인에 한다(중복 생성 방지).
   const [savedId, setSavedId] = useState<string | null>(campaignId);
 
-  useEffect(() => {
-    let active = true;
-    api.getLatestEvaluated().then((latest) => { if (active) setReference(latest); }).catch(() => { /* 참고 캠페인은 없어도 된다 */ });
-    return () => { active = false; };
-  }, [api]);
+  const client = useQueryClient();
+  const lock = useRef(false);
+  const { data: reference = null } = useQuery({
+    queryKey: campaignKeys.reference,
+    queryFn: () => api.getLatestEvaluated(),
+  });
+  const change = useMutation({
+    mutationKey: campaignKeys.change(savedId),
+    mutationFn: (kind: "save" | "draft") => kind === "save" ? api.savePlan(savedId, values) : api.generateDraft(savedId, values),
+    onMutate: () => client.cancelQueries({ queryKey: campaignKeys.entity(savedId) }),
+    onSuccess: (saved) => {
+      client.setQueryData(campaignKeys.detail(saved.id), saved);
+      refreshCampaignViews(client, campaignKeys.publishing(saved.id));
+    },
+    onError: (failure) => {
+      const id = asApiError(failure).campaignId ?? savedId;
+      void client.invalidateQueries({ queryKey: campaignKeys.summaries });
+      if (id) void client.invalidateQueries({ queryKey: campaignKeys.entity(id) });
+    },
+  });
+  const pending = change.isPending ? change.variables : null;
+  const error = change.error ? asApiError(change.error) : null;
 
   const set = <K extends PlanField>(field: K, value: PlanInput[K]) => setValues((current) => ({ ...current, [field]: value }));
   const toggleChannel = (channel: Channel, on: boolean) =>
@@ -66,23 +83,23 @@ function PlanForm({ campaignId, initial }: { campaignId: string | null; initial:
   const fieldError = (field: PlanField) => error?.fields[field];
 
   async function submit(kind: "save" | "draft") {
-    if (pending) return;
-    setPending(kind); setError(null); setNotice("");
+    if (lock.current) return;
+    lock.current = true;
+    setNotice("");
     try {
-      const saved: Campaign = kind === "save" ? await api.savePlan(savedId, values) : await api.generateDraft(savedId, values);
+      const saved = await change.mutateAsync(kind);
       setSavedId(saved.id);
       if (kind === "draft") { router.push(`/campaigns/${encodeURIComponent(saved.id)}/draft`); return; }
       setNotice("임시 저장했어요. 목록에서 이어서 쓸 수 있어요.");
       // 새 캠페인이면 주소만 이 캠페인으로 바꾼다. router.replace를 쓰면 다른 화면으로 다시 그려져서
       // 입력칸이 깜빡이고 '임시 저장했어요' 안내가 사라진다. 새로고침하면 이 주소의 기획 화면이 열린다.
       if (!savedId) window.history.replaceState(null, "", `/campaigns/${encodeURIComponent(saved.id)}/plan`);
-      setPending(null);
     } catch (failure) {
       const error = asApiError(failure);
       // 저장은 됐는데 초안 생성에서 실패하면, 다시 시도할 때 같은 캠페인을 쓴다.
       if (error.campaignId) setSavedId(error.campaignId);
-      setError(error);
-      setPending(null);
+    } finally {
+      lock.current = false;
     }
   }
 

@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { CampaignApiProvider, useCampaign } from "../features/campaigns/api-context";
+import { CampaignApiProvider, REVIEW_POLL_MS, useCampaign } from "../features/campaigns/api-context";
 import { createMockCampaignApi } from "../features/campaigns/mock-api";
 import type { RiskFinding } from "../features/campaigns/model";
-import { REVIEW_POLL_MS, ReviewScreen, applyFinding, canApply } from "../features/campaigns/review/review-screen";
+import { ReviewScreen, applyFinding, canApply } from "../features/campaigns/review/review-screen";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
@@ -203,9 +203,9 @@ test("다시 읽기를 시작한 뒤 화면이 이미 새 응답으로 바뀌었
   const { result } = renderHook(() => useCampaign("a"), { wrapper: ({ children }) => <CampaignApiProvider api={racing}>{children}</CampaignApiProvider> });
   await waitFor(() => expect(result.current.campaign?.reviewPending).toBe(true));
   let slow: Promise<void> = Promise.resolve();
-  act(() => { slow = result.current.refresh(); });
-  await act(() => result.current.refresh());
-  expect(result.current.campaign?.reviewPending).toBeFalsy();
+  act(() => { slow = result.current.reload(); });
+  await act(() => result.current.reload());
+  await waitFor(() => expect(result.current.campaign?.reviewPending).toBeFalsy());
   await act(async () => { release(reviewing); await slow; });
   expect(result.current.campaign?.reviewPending).toBeFalsy();
   expect(result.current.campaign?.updatedAt).toBe(done.updatedAt);

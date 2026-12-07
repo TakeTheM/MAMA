@@ -61,7 +61,7 @@ test("저장 실패 시 입력 보존·재시도·중복 제출 방지", async (
   fireEvent.change(amount, { target: { value: "50000" } });
   const save = screen.getByRole("button", { name: "게시 예약" });
   fireEvent.click(save); fireEvent.click(save);
-  expect((save as HTMLButtonElement).disabled).toBe(true);
+  await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(true));
   expect(await screen.findByRole("alert")).toBeDefined();
   expect(amount.value).toBe("50000");
   expect((screen.getByLabelText("게시 예정일") as HTMLInputElement).value).not.toBe("");

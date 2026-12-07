@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AppShell } from "@/components/ui/app-shell";
 import { ConfirmBox } from "@/components/ui/confirm-box";
 import { Icon } from "@/components/ui/icon";
 import ui from "@/components/ui/ui.module.css";
+import { useEditableData } from "@/lib/use-editable-data";
 import { campaignPath, money, roasVerdict } from "@/lib/campaign-status";
 import { formatNumberInput } from "@/lib/number-input";
 import { useCampaign } from "../api-context";
@@ -35,14 +36,14 @@ export function PerformanceScreen({ campaignId }: { campaignId: string }) {
 }
 
 type Session = ReturnType<typeof useCampaign>;
-const fromSaved = (campaign: Campaign): PerformanceInput => {
-  const p = campaign.performance;
+const fromSaved = (p: Campaign["performance"]): PerformanceInput => {
   const show = (value?: number) => (value === undefined ? "" : value.toLocaleString("ko-KR"));
   return { impressions: show(p?.impressions), clicks: show(p?.clicks), conversions: show(p?.conversions), cost: show(p?.cost), revenue: show(p?.revenue) };
 };
 
 function PerformanceBody({ campaign, session }: { campaign: Campaign; session: Session }) {
-  const [values, setValues] = useState<PerformanceInput>(() => fromSaved(campaign));
+  const savedValues = useMemo(() => fromSaved(campaign.performance), [campaign.performance]);
+  const [values, setValues] = useEditableData(savedValues);
   const [confirmComplete, setConfirmComplete] = useState(false);
   const editable = campaign.allowedActions.includes("submit-performance");
   const p = campaign.performance;

@@ -17,11 +17,11 @@ test("임시 저장 직후 다시 저장하거나 초안을 만들어도 캠페�
   fireEvent.change(screen.getByLabelText("상품명"), { target: { value: "보리 쿠키" } });
   fireEvent.click(screen.getByRole("button", { name: "임시 저장" }));
   // 저장하는 동안에는 버튼을 꺼서 두 번 눌러도 한 번만 보낸다.
-  const save = screen.getByRole("button", { name: "저장 중…" }) as HTMLButtonElement;
+  const save = await screen.findByRole("button", { name: "저장 중…" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
   expect((screen.getByRole("button", { name: "초안 만들기" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(save);
-  expect(savePlan).toHaveBeenCalledOnce();
+  await waitFor(() => expect(savePlan).toHaveBeenCalledOnce());
   await screen.findByText("임시 저장했어요. 목록에서 이어서 쓸 수 있어요.");
   // 저장한 뒤 다시 저장하고 초안을 만들어도 같은 캠페인을 쓴다.
   fireEvent.click(screen.getByRole("button", { name: "임시 저장" }));

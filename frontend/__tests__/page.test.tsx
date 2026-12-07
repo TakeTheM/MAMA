@@ -1,8 +1,11 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { CampaignApiProvider } from "../features/campaigns/api-context";
 import { CampaignListScreen, PerformanceListScreen } from "../features/campaigns/list/campaign-list";
 import { createMockCampaignApi } from "../features/campaigns/mock-api";
+
+import { CAMPAIGN_POLL_MS } from "../lib/query-provider";
 
 afterEach(cleanup);
 
@@ -50,3 +53,30 @@ test("요약 칸을 누르면 같은 조건으로 거르고, 고른 필터는 �
   expect(window.location.search).toBe("");
 });
 
+test("목록은 열린 탭에서 주기적으로 갱신하고 탭에 돌아오면 바로 다시 읽는다", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  focusManager.setFocused(true);
+  try {
+    const api = createMockCampaignApi({ delay: 0 });
+    const items = await api.listCampaigns();
+    const list = vi.spyOn(api, "listCampaigns");
+    list.mockResolvedValueOnce(items);
+    render(<CampaignApiProvider api={api}><CampaignListScreen /></CampaignApiProvider>);
+    await screen.findByRole("table");
+
+    list.mockResolvedValueOnce(items.map((item, index) => index === 0 ? { ...item, name: "자동 갱신 캠페인" } : item));
+    await act(() => vi.advanceTimersByTimeAsync(CAMPAIGN_POLL_MS));
+    expect(await screen.findByRole("link", { name: "자동 갱신 캠페인" })).toBeDefined();
+
+    focusManager.setFocused(false);
+    const before = list.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(CAMPAIGN_POLL_MS));
+    expect(list).toHaveBeenCalledTimes(before);
+    await act(async () => { focusManager.setFocused(true); });
+    expect(await screen.findByRole("link", { name: items[0].name })).toBeDefined();
+  } finally {
+    cleanup();
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
+});
